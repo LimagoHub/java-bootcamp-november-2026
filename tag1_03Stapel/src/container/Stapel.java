@@ -7,20 +7,29 @@ public class Stapel<HERBERT> {
     private int index;
     private HERBERT[] values;
 
-    public Stapel() {
+    public Stapel() throws StapelException {
        this(DEFAULT_SIZE);
     }
 
-    public Stapel(int size) {
-        values =(HERBERT []) new Object[size<1?DEFAULT_SIZE:size];
-        index = 0;
+    public Stapel(int size) throws StapelException {
+
+        try {
+            values =(HERBERT []) new Object[size];
+            index = 0;
+        } catch (Exception e) {
+            throw new StapelException("Init", e);
+        }
     }
     public void push(HERBERT value) throws StapelException{
-        if(isFull()) throw new StapelException("Overflow");
-        values[index++] = value;
+
+        try {
+            values[index++] = value;
+        } catch (Exception e) {
+            throw new StapelException("Overflow",e);
+        }
     }
-    public HERBERT pop() {
-        if( isEmpty()) return null;
+    public HERBERT pop() throws StapelException{
+        if( isEmpty()) throw new StapelException("Underflow");
         return values[--index];
     }
 
