@@ -1,6 +1,6 @@
 package geometrie;
 
-public class Punkt {
+public class Punkt extends Object{
     private static final double MAX = 10.0;
     private double x;
     private double y;
@@ -36,7 +36,7 @@ public class Punkt {
 
     @Override
     public String toString() {
-        final StringBuilder sb = new StringBuilder("Punkt{");
+        final StringBuilder sb = new StringBuilder(getClass().getSimpleName()+"{");
         sb.append("x=").append(x);
         sb.append(", y=").append(y);
         sb.append('}');
