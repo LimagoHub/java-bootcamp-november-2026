@@ -1,6 +1,6 @@
 package de.gothaer.tiere;
 
-public class Schwein {
+public class Schwein implements Comparable<Schwein>{
 
     // Instanzvariablen, Eigenschaften, Attribute
     private String name;
@@ -21,6 +21,12 @@ public class Schwein {
     public Schwein(String name) {
         this.name = name;
         this.gewicht = 10;
+        Schwein.counter++;
+    }
+
+    public Schwein(String name, int gewicht) {
+        this.name = name;
+        this.gewicht = gewicht;
         Schwein.counter++;
     }
 
@@ -62,5 +68,10 @@ public class Schwein {
         sb.append(", gewicht=").append(gewicht);
         sb.append('}');
         return sb.toString();
+    }
+
+
+    public int compareTo(final Schwein other) {
+        return gewicht - other.gewicht;
     }
 }
