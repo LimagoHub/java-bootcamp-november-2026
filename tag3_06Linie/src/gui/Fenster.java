@@ -49,7 +49,7 @@ public class Fenster extends Frame implements MouseListener {
             schattenfenster = image.getGraphics();
             schattenfenster.drawLine(x1,y1, e.getX(),e.getY());
         } finally {
-            schattenfenster.dispose();
+            if (schattenfenster != null) schattenfenster.dispose();
         }
         repaint();
     }

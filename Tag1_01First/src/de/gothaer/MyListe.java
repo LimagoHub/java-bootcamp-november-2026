@@ -4,9 +4,9 @@ public interface MyListe {
 
     boolean moveNext();
     boolean movePrev();
-    boolean empyt();
+    boolean empty();
     default boolean moveLast(){
-        if(empyt()) return false;
+        if(empty()) return false;
         while(moveNext()){}
         return true;
     }

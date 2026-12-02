@@ -1,6 +1,5 @@
 package de.gothaer.main;
 
-import com.sun.source.tree.Tree;
 import de.gothaer.tiere.Schwein;
 
 import java.util.Comparator;

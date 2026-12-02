@@ -71,7 +71,8 @@ public class Schwein implements Comparable<Schwein>{
     }
 
 
+    @Override
     public int compareTo(final Schwein other) {
-        return gewicht - other.gewicht;
+        return Integer.compare(gewicht, other.gewicht);
     }
 }

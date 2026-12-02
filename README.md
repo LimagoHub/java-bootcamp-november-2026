@@ -463,10 +463,10 @@ Interfaces können Methoden mit fertiger Implementierung enthalten. Implementier
 public interface MyListe {
     boolean moveNext();
     boolean movePrev();
-    boolean empyt();
+    boolean empty();
 
     default boolean moveLast() {
-        if (empyt()) return false;
+        if (empty()) return false;
         while (moveNext()) { }   // läuft bis zum Ende
         return true;
     }
@@ -555,8 +555,9 @@ Die Klasse selbst implementiert `compareTo`:
 
 ```java
 public class Schwein implements Comparable<Schwein> {
+    @Override
     public int compareTo(Schwein other) {
-        return gewicht - other.gewicht;
+        return Integer.compare(gewicht, other.gewicht);
     }
 }
 ```
@@ -587,7 +588,7 @@ schweine.add(new Schwein("Babe", 12));
 // Ausgabe: Babe, Piggy  (zwei Elemente)
 ```
 
-> **Hinweis:** `compareTo` mit Subtraktion (`gewicht - other.gewicht`) kann bei sehr großen Zahlen überlaufen. Sicherer ist `Integer.compare(gewicht, other.gewicht)`.
+> **Hinweis:** Eine Subtraktion (`gewicht - other.gewicht`) kann bei sehr großen Zahlen überlaufen. Deshalb nutzt `compareTo` `Integer.compare(gewicht, other.gewicht)`.
 
 ### Weitere Hinweise
 
@@ -742,7 +743,7 @@ try {
 }
 ```
 
-Der `finally`-Block wird nach dem `try` (und nach einem eventuellen `catch`) **immer** ausgeführt. So wird die Ressource freigegeben, auch wenn mitten im Ablauf eine Exception fliegt. (In `tag3_06Linie` fehlt die `null`-Prüfung – schlägt `getGraphics()` fehl, würde das `finally` selbst eine `NullPointerException` auslösen. Ein typischer Stolperstein: Auch die Aufräumlogik muss fehlerfrei sein.)
+Der `finally`-Block wird nach dem `try` (und nach einem eventuellen `catch`) **immer** ausgeführt. So wird die Ressource freigegeben, auch wenn mitten im Ablauf eine Exception fliegt. (Die `null`-Prüfung ist wichtig: Schlägt `getGraphics()` fehl, wäre `schattenfenster` noch `null`, und das `finally` würde selbst eine `NullPointerException` auslösen. Auch die Aufräumlogik muss fehlerfrei sein.)
 
 Eleganter geht es mit **try-with-resources** für Klassen, die `AutoCloseable` implementieren – das `close()` ruft Java automatisch auf:
 
@@ -1297,26 +1298,23 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 
 | Stelle | Beobachtung |
 |---|---|
-| `MyListe.empyt()` | Tippfehler im Methodennamen (`empty`). Nach dem Umbenennen müssen alle Implementierungen angepasst werden. Die IDE-Funktion *Refactor → Rename* erledigt das. |
-| `Tag1_01First/.../Main.java` | `import com.sun.source.tree.Tree;` wird nicht benutzt – vermutlich versehentlich von der IDE-Autovervollständigung. Ungenutzte Imports bitte entfernen. |
 | `Tag1_02Geometrie` und `tag1_03Stapel` | `Punkt` und `Kreis` existieren doppelt (Copy-Paste). Besser: gemeinsame Bibliothek/Modul. |
 | `Tag1_01First` vs. `tag1_03Stapel` | Zwei verschiedene `Schwein`-Klassen (mit/ohne `Comparable`). |
 | `Kreis(double, double)` | Reihenfolge der Parameter ist bei überladenen Konstruktoren leicht zu verwechseln (siehe Kapitel 4). |
 | `FehlerDemo` | Die Division durch 0 wird nie erreicht, weil vorher bereits die Array-Exception auftritt. Tausche die Zeilen, um beide Fälle zu sehen. |
 | `Stapel(-10)` | Bricht sofort mit `StapelException("Init")` ab (siehe Kapitel 11). |
 | `Stapel.push` | `index++` wird auch bei Fehlern erhöht. |
-| `Tag2_03Office/Main` | `import office.Word;` wird nicht benutzt. |
 | `Tag3_*/Fenster.java` | Vier Projekte mit gleich benannter Klasse `gui.Fenster` – jeweils ein eigenes Projekt. |
 | `Tag3_04KeyUebung` | Leere `keyTyped`/`keyReleased` sind Pflicht; `message` wird bei jeder Taste überschrieben; das Rechteck kann das Fenster verlassen. |
 | `Uebung` | Aufruf einer überschriebenen Methode im Oberklassen-Konstruktor (Kapitel 18). |
-| `tag3_06Linie` | `finally` ruft `schattenfenster.dispose()` ohne `null`-Prüfung auf; Linie wird erst beim Loslassen gezeichnet (keine Vorschau); ungültige Startwerte `-1` werden nicht geprüft. Klassenname `gui.Fenster` wieder doppelt. |
+| `tag3_06Linie` | Linie wird erst beim Loslassen gezeichnet (keine Vorschau); ungültige Startwerte `-1` werden nicht geprüft. Klassenname `gui.Fenster` wieder doppelt. |
 | `Tag3_07InnerClass` | Auskommentierte Variante `MyKeyListener` zeigt die Alternative zur anonymen Klasse; `dispose()` beendet das Programm nur, wenn kein anderes Fenster offen ist. |
 | `Tag3_05RechteckJagen` | `mouseDragged` ist leer – das Rechteck bewegt sich nur bei *nicht* gedrückter Taste. `paint` hat kein `setColor`/`fillRect`, es wird nur der Rahmen gezeichnet. |
 | Ordnernamen | Uneinheitlich (`tag1_03Stapel` vs. `Tag1_01First`) – auf case-sensitiven Systemen (Linux) unangenehm. |
 
 ### Übungsideen
 
-1. Schreibe in `Tag1_01First` eine Klasse, die `MyListe` implementiert (z. B. auf Basis eines Arrays).
+1. Schreibe in `Tag1_01First` eine Klasse, die `MyListe` (Methode `empty()`) implementiert (z. B. auf Basis eines Arrays).
 2. Ergänze in `Stapel` eine Methode `peek()`, die das oberste Element liefert, ohne es zu entfernen.
 3. Schreibe die rekursive Funktion `max` so um, dass sie keine Array-Kopien erzeugt (Startindex als Parameter).
 4. Erweitere `Document` um `speichern()` und implementiere beide Methoden in `Word` und `Excel`. Was passiert mit `@FunctionalInterface`?
