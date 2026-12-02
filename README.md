@@ -25,8 +25,9 @@ Dieses Skript erklärt systematisch alle Java-Konzepte, die in den Beispielproje
 19. [Speicherverwaltung und `finalize`](#19-speicherverwaltung-und-finalize)
 20. [Innere Klassen, anonyme Klassen und Adapter](#20-innere-klassen-anonyme-klassen-und-adapter)
 21. [Zeichnen ins Bild: `BufferedImage` und Doppelpufferung](#21-zeichnen-ins-bild-bufferedimage-und-doppelpufferung)
-22. [Kleine Stolpersteine in den Beispielen](#22-kleine-stolpersteine-in-den-beispielen)
-23. [Glossar](#23-glossar)
+22. [Projekt: Ein einfacher Paint-Klon](#22-projekt-ein-einfacher-paint-klon)
+23. [Kleine Stolpersteine in den Beispielen](#23-kleine-stolpersteine-in-den-beispielen)
+24. [Glossar](#24-glossar)
 
 ---
 
@@ -49,6 +50,7 @@ Das Repository enthält mehrere kleine IntelliJ-IDEA-Projekte. Jedes Projekt zei
 | `Tag3_05RechteckJagen` | Rechteck folgt der Maus (Spiel in Arbeit) | `MouseMotionListener`, `mouseMoved`, Konstanten, sanftes Nachziehen |
 | `tag3_06Linie` | Linie mit der Maus ziehen | `BufferedImage` als „Schattenfenster", `mousePressed`/`mouseReleased`, `try`/`finally` |
 | `Tag3_07InnerClass` | Listener ohne `implements` am Fenster | anonyme Klasse, innere Klasse, `KeyAdapter`, `WindowAdapter` |
+| `PaintClone` | Einfacher Paint-Klon (Tagesprojekt) | `enum`, `switch` über `enum`, `MenuBar`/`Menu`/`MenuItem`, `ActionListener`, innere Listener-Klassen mit Konstruktor-Parameter, `BufferedImage` |
 | `Uebung` | Rätsel zur Initialisierung | `static`-Block, Konstruktorreihenfolge, dynamische Bindung |
 
 Sie lassen sich einzeln in IntelliJ IDEA öffnen (Ordner jeweils als Projekt öffnen) oder per Kommandozeile kompilieren:
@@ -1292,7 +1294,168 @@ Das ist eine Variante der Regel aus Kapitel 16: *Ereignis → Zustand ändern �
 
 ---
 
-## 22. Kleine Stolpersteine in den Beispielen
+## 22. Projekt: Ein einfacher Paint-Klon
+
+Im Projekt `PaintClone` fließt alles aus Tag 3 zusammen: Fenster, Maus-Ereignisse, innere Klassen und das Bild im Speicher (Kapitel 21). Neu sind ein **Menü** und ein **`enum`**.
+
+Das Projekt besteht aus zwei Klassen:
+
+| Klasse | Aufgabe |
+|---|---|
+| `PaintClone` | Das Fenster: hält das Bild, die gewählte Form und Farbe; zeichnet bei Mausereignissen |
+| `MyMenuBar` | Die Menüleiste: „Datei", „Formen", „Farben" – ändert nur Form bzw. Farbe im Fenster |
+
+### `enum` – eine feste Liste von Möglichkeiten
+
+```java
+public enum Form {LINIE, RECHTECK, OVAL, LOESCHEN;}
+
+private Form form = LINIE;
+```
+
+Ein `enum` (*Aufzählungstyp*) ist eine Klasse mit einer **festen, abschließenden Menge von Objekten**. Mehr als diese vier Formen kann es nicht geben – anders als bei einem `int` oder `String`, wo sich jeder Tippfehler (`"Rechtek"`) einschleicht und erst zur Laufzeit auffällt.
+
+- Die Werte schreibt man per Konvention in GROSSBUCHSTABEN (wie Konstanten).
+- `Form` ist hier *innerhalb* von `PaintClone` definiert; von außen heißt sie deshalb `PaintClone.Form`.
+- Mit `import static gui.PaintClone.Form.*;` (Kapitel 17) kann man kurz `LINIE` statt `PaintClone.Form.LINIE` schreiben.
+- Vergleiche gehen sicher mit `==`, denn jeder Wert existiert genau einmal.
+
+### `switch` über ein `enum`
+
+```java
+switch (getForm()) {
+    case LINIE    -> backbuffer.drawLine(r.x, r.y, r.width, r.height);
+    case RECHTECK -> backbuffer.drawRect(links, oben, breite, hoehe);
+    case OVAL     -> backbuffer.drawOval(links, oben, breite, hoehe);
+    case LOESCHEN -> backbuffer.clearRect(links, oben, breite, hoehe);
+}
+```
+
+Im `case` steht nur der Name des Wertes (`LINIE`), nicht `Form.LINIE` – der Compiler kennt den Typ ja schon aus `getForm()`.
+
+### Das Menü: `MenuBar`, `Menu`, `MenuItem`
+
+Ein AWT-Menü ist ein Baum aus drei Bausteinen:
+
+```
+MenuBar (Leiste oben im Fenster)
+ ├─ Menu "Datei"   ── MenuItem "beenden"
+ ├─ Menu "Formen"  ── MenuItem "Linie", "Rechteck", "Oval", ───, "Loeschen"
+ └─ Menu "Farben"  ── MenuItem "weiss", "rot", "gruen", "blau", "pink"
+```
+
+```java
+menu = new Menu("Formen");
+item = new MenuItem("Linie");
+item.addActionListener(new FormenListener(LINIE));   // was passiert beim Klick?
+menu.add(item);                                     // Eintrag ins Menü
+...
+menu.addSeparator();                                // Trennlinie
+add(menu);                                          // Menü in die Leiste
+```
+
+Im Fenster wird die Leiste mit `setMenuBar(new MyMenuBar(this));` gesetzt. `MyMenuBar` **erbt** von `MenuBar` – sie *ist* eine Menüleiste und baut sich in ihrem Konstruktor selbst zusammen.
+
+### `ActionListener` – „es wurde etwas ausgelöst"
+
+Ein Klick auf einen Menüeintrag erzeugt ein `ActionEvent`. Der zuständige Listener hat nur **eine** Methode:
+
+```java
+public void actionPerformed(ActionEvent e)
+```
+
+Deshalb braucht es hier keinen Adapter (Kapitel 20) – es gibt keine leeren Pflichtmethoden.
+
+### Ein Listener, viele Einträge: Werte per Konstruktor
+
+Statt für jede Form eine eigene Listener-Klasse zu schreiben, gibt es **eine** innere Klasse, die sich ihren Wert im Konstruktor merkt:
+
+```java
+private class FormenListener implements ActionListener {
+    private final PaintClone.Form form;
+
+    public FormenListener(final PaintClone.Form form) {
+        this.form = form;
+    }
+
+    @Override
+    public void actionPerformed(final ActionEvent e) {
+        paintClone.setForm(form);
+    }
+}
+```
+
+`new FormenListener(LINIE)` und `new FormenListener(OVAL)` sind zwei **Objekte derselben Klasse** mit unterschiedlichem Zustand. Genauso funktioniert `FarbenListener` mit einer `Color`.
+
+**Merksatz:** *Gleiches Verhalten, unterschiedliche Daten → eine Klasse, mehrere Objekte.*
+
+Zum Vergleich: „beenden" ist ein Einzelfall und deshalb als **anonyme Klasse** direkt am Eintrag geschrieben.
+
+### Wer kennt wen?
+
+Die Menüleiste muss das Fenster ändern können. Darum bekommt sie es im Konstruktor übergeben und merkt es sich:
+
+```java
+private final PaintClone paintClone;
+
+public MyMenuBar(final PaintClone paintClone) {
+    this.paintClone = paintClone;
+    ...
+}
+```
+
+Die inneren Listener-Klassen dürfen dieses Attribut der äußeren Klasse direkt benutzen (`paintClone.setForm(form)`). Das Menü kennt nur die **Setter** des Fensters (Kapselung, Kapitel 5) – wie gezeichnet wird, entscheidet allein `PaintClone`.
+
+### Zeichnen: Startpunkt, Endpunkt und die richtige Ecke
+
+Der Maus-Listener merkt sich beim Drücken den Startpunkt und übergibt beim Loslassen Start- und Endpunkt:
+
+```java
+drawShape(new Rectangle(x, y, e.getX(), e.getY()));
+```
+
+Achtung: Hier wird `Rectangle` nur als „Tasche" für vier Zahlen benutzt – `width`/`height` enthalten den **Endpunkt**, nicht Breite und Höhe!
+
+`drawRect` und `drawOval` erwarten aber die **linke obere Ecke** und eine **positive** Breite/Höhe. Zieht man von rechts unten nach links oben, wären Breite und Höhe negativ – es würde nichts gezeichnet. Deshalb:
+
+```java
+int links  = Math.min(r.x, r.width);
+int oben   = Math.min(r.y, r.height);
+int breite = Math.abs(r.width - r.x);
+int hoehe  = Math.abs(r.height - r.y);
+```
+
+`Math.min` sucht die kleinere Koordinate (die linke/obere), `Math.abs` macht den Abstand positiv. Die Linie braucht das nicht – sie verbindet einfach zwei Punkte.
+
+### Aufräumen mit `try`/`finally`
+
+```java
+Graphics backbuffer = null;
+try {
+    backbuffer = image.getGraphics();
+    ...
+} finally {
+    if (backbuffer != null) {
+        backbuffer.dispose();
+    }
+}
+repaint();
+```
+
+Die Variable wird **vor** dem `try` mit `null` angelegt, damit sie im `finally` sichtbar ist. Schlägt schon `getGraphics()` fehl, ist sie noch `null` – daher die Prüfung, sonst gäbe es im `finally` zusätzlich eine `NullPointerException`.
+
+### Ablauf im Überblick
+
+```
+Menü "Rechteck" → FormenListener.actionPerformed → paintClone.setForm(RECHTECK)
+Maus drücken    → mousePressed  → Startpunkt merken
+Maus loslassen  → mouseReleased → drawShape(...) → ins Bild zeichnen → repaint()
+                                                 → paint() zeigt das Bild an
+```
+
+---
+
+## 23. Kleine Stolpersteine in den Beispielen
 
 Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 
@@ -1310,6 +1473,7 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 | `tag3_06Linie` | Linie wird erst beim Loslassen gezeichnet (keine Vorschau); ungültige Startwerte `-1` werden nicht geprüft. Klassenname `gui.Fenster` wieder doppelt. |
 | `Tag3_07InnerClass` | Auskommentierte Variante `MyKeyListener` zeigt die Alternative zur anonymen Klasse; `dispose()` beendet das Programm nur, wenn kein anderes Fenster offen ist. |
 | `Tag3_05RechteckJagen` | `mouseDragged` ist leer – das Rechteck bewegt sich nur bei *nicht* gedrückter Taste. `paint` hat kein `setColor`/`fillRect`, es wird nur der Rahmen gezeichnet. |
+| `PaintClone` | `Rectangle` transportiert Start- und Endpunkt statt Breite/Höhe – funktioniert, ist aber irreführend (eigene Klasse oder vier Parameter wären klarer). „Loeschen" setzt auf die Hintergrundfarbe des Bildes (schwarz) zurück. Keine Vorschau beim Ziehen. |
 | Ordnernamen | Uneinheitlich (`tag1_03Stapel` vs. `Tag1_01First`) – auf case-sensitiven Systemen (Linux) unangenehm. |
 
 ### Übungsideen
@@ -1325,10 +1489,13 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 9. Begrenze in `Tag3_04KeyUebung` das Rechteck auf das Fenster.
 10. Lass in `Tag3_05RechteckJagen` das Rechteck per `MouseListener` zu einer Zufallsposition springen (`Math.random()`), sobald man hineinklickt.
 11. Ergänze `Tag3_01SimpleEvent` um einen `WindowListener`, der beim Schließen `System.exit(0)` aufruft.
+12. Ergänze `PaintClone` um gefüllte Formen (`fillRect`, `fillOval`) – neue Werte im `enum` und neue Menüeinträge.
+13. Füge in `PaintClone` einen Menüpunkt „Alles löschen" hinzu, der das ganze Bild leert.
+14. Zeige in `PaintClone` beim Ziehen eine Vorschau der Form (`mouseDragged`, ohne ins Bild zu zeichnen).
 
 ---
 
-## 23. Glossar
+## 24. Glossar
 
 | Begriff | Bedeutung |
 |---|---|
@@ -1367,6 +1534,9 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 | **Event** | Ereignisobjekt (`KeyEvent`, `MouseEvent`) mit Details zum Auslöser |
 | **Callback** | Methode, die das Framework statt des eigenen Codes aufruft |
 | **Dynamische Bindung** | Zur Laufzeit wird die Methode des tatsächlichen Objekttyps gewählt |
+| **`enum`** | Aufzählungstyp mit fester Menge benannter Werte (`LINIE`, `OVAL`, …) |
+| **`ActionListener`** | Listener für „Aktion ausgelöst" (Menüeintrag, Button) mit der Methode `actionPerformed` |
+| **`MenuBar` / `Menu` / `MenuItem`** | Menüleiste, Menü und Eintrag in AWT |
 | **`static import`** | Import statischer Elemente ohne Klassenname |
 | **Stacktrace** | Ausgabe der Aufrufkette zum Zeitpunkt einer Exception |
 

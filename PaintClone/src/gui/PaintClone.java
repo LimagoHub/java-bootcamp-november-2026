@@ -26,6 +26,7 @@ public class PaintClone extends Frame {
                 dispose();
             }
         });
+        addMouseListener(new MyMouseListener());
         setSize(SIZE, SIZE);
         setResizable(false);
         setBackground(Color.BLACK);
@@ -58,13 +59,25 @@ public class PaintClone extends Frame {
     }
 
     private void drawShape(Rectangle r){
-        Graphics backbuffer = image.getGraphics();
-        backbuffer.setColor(getFarbe());
-        switch (getForm()) {
-            case LINIE -> backbuffer.drawLine(r.x, r.y,r.width, r.height);
-            case RECHTECK -> backbuffer.drawRect(r.x, r.y,r.width-r.x, r.height-r.y);
-            case OVAL -> backbuffer.drawOval(r.x, r.y,r.width-r.x, r.height-r.y);
-            case LOESCHEN -> backbuffer.clearRect(r.x, r.y,r.width-r.x, r.height-r.y);
+        Graphics backbuffer = null;
+        try {
+            backbuffer = image.getGraphics();
+            backbuffer.setColor(getFarbe());
+            // r.x/r.y = Startpunkt, r.width/r.height = Endpunkt (nicht Breite/Höhe!)
+            int links = Math.min(r.x, r.width);
+            int oben = Math.min(r.y, r.height);
+            int breite = Math.abs(r.width - r.x);
+            int hoehe = Math.abs(r.height - r.y);
+            switch (getForm()) {
+                case LINIE -> backbuffer.drawLine(r.x, r.y, r.width, r.height);
+                case RECHTECK -> backbuffer.drawRect(links, oben, breite, hoehe);
+                case OVAL -> backbuffer.drawOval(links, oben, breite, hoehe);
+                case LOESCHEN -> backbuffer.clearRect(links, oben, breite, hoehe);
+            }
+        } finally {
+            if (backbuffer != null) {
+                backbuffer.dispose();
+            }
         }
         repaint();
     }
