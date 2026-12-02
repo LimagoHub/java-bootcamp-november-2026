@@ -17,16 +17,16 @@ Dieses Skript erklärt systematisch alle Java-Konzepte, die in den Beispielproje
 11. [Fehlerbehandlung (Exceptions)](#11-fehlerbehandlung-exceptions)
 12. [Rekursion](#12-rekursion)
 13. [Arrays](#13-arrays)
-14. [Methodenreferenzen und Lambdas](#14-methodenreferenzen-und-lambdas)
-15. [Grafische Oberfläche mit AWT](#15-grafische-oberfläche-mit-awt)
-16. [Ereignisse und Listener (Events)](#16-ereignisse-und-listener-events)
-17. [`switch`, `static import` und Fenster schließen](#17-switch-static-import-und-fenster-schließen)
-18. [Initialisierungsreihenfolge und Überschreiben im Konstruktor](#18-initialisierungsreihenfolge-und-überschreiben-im-konstruktor)
-19. [Speicherverwaltung und `finalize`](#19-speicherverwaltung-und-finalize)
-20. [Innere Klassen, anonyme Klassen und Adapter](#20-innere-klassen-anonyme-klassen-und-adapter)
-21. [Zeichnen ins Bild: `BufferedImage` und Doppelpufferung](#21-zeichnen-ins-bild-bufferedimage-und-doppelpufferung)
-22. [Projekt: Ein einfacher Paint-Klon](#22-projekt-ein-einfacher-paint-klon)
-23. [Aufzählungstypen (`enum`) mit Eigenschaften](#23-aufzählungstypen-enum-mit-eigenschaften)
+14. [Grafische Oberfläche mit AWT](#14-grafische-oberfläche-mit-awt)
+15. [Ereignisse und Listener (Events)](#15-ereignisse-und-listener-events)
+16. [`switch`, `static import` und Fenster schließen](#16-switch-static-import-und-fenster-schließen)
+17. [Initialisierungsreihenfolge und Überschreiben im Konstruktor](#17-initialisierungsreihenfolge-und-überschreiben-im-konstruktor)
+18. [Speicherverwaltung und `finalize`](#18-speicherverwaltung-und-finalize)
+19. [Innere Klassen, anonyme Klassen und Adapter](#19-innere-klassen-anonyme-klassen-und-adapter)
+20. [Zeichnen ins Bild: `BufferedImage` und Doppelpufferung](#20-zeichnen-ins-bild-bufferedimage-und-doppelpufferung)
+21. [Projekt: Ein einfacher Paint-Klon](#21-projekt-ein-einfacher-paint-klon)
+22. [Aufzählungstypen (`enum`) mit Eigenschaften](#22-aufzählungstypen-enum-mit-eigenschaften)
+23. [Methodenreferenzen und Lambdas](#23-methodenreferenzen-und-lambdas)
 24. [Kleine Stolpersteine in den Beispielen](#24-kleine-stolpersteine-in-den-beispielen)
 25. [Glossar](#25-glossar)
 
@@ -483,7 +483,7 @@ public interface MyListe {
 
 ### `@FunctionalInterface`
 
-Ein Interface mit **genau einer** abstrakten Methode ist ein *funktionales Interface*. Die Annotation lässt den Compiler das prüfen. Solche Interfaces können mit Lambdas implementiert werden (siehe Kapitel 14):
+Ein Interface mit **genau einer** abstrakten Methode ist ein *funktionales Interface*. Die Annotation lässt den Compiler das prüfen. Solche Interfaces können mit Lambdas implementiert werden (siehe Kapitel 23):
 
 ```java
 Document d = () -> System.out.println("Lambda druckt");
@@ -549,6 +549,8 @@ treeset.add(5);               // Duplikat – wird ignoriert
 treeset.forEach(System.out::println);   // 3, 4, 5
 ```
 
+`forEach(System.out::println)` ist ein Vorgriff auf Kapitel 23 – gleichwertig zu `for (Integer i : treeset) { System.out.println(i); }`.
+
 Strings sortiert er alphabetisch: `acht, drei, sieben, zwei`.
 
 Woher weiß das `TreeSet`, was „kleiner" bedeutet? Es gibt zwei Wege:
@@ -578,6 +580,8 @@ comparator = comparator.thenComparing(Comparator.naturalOrder());
 
 TreeSet<Schwein> schweine = new TreeSet<>(comparator);
 ```
+
+`Schwein::getName` ist eine *Methodenreferenz* – auch das ist ein Vorgriff auf Kapitel 23.
 
 Das heißt: zuerst nach Name sortieren, bei gleichem Namen nach `compareTo` (also Gewicht).
 
@@ -880,43 +884,7 @@ while (!stapel.isEmpty()) { ... }          // Bedingungsschleife
 
 ---
 
-## 14. Methodenreferenzen und Lambdas
-
-Seit Java 8 kann man Funktionen als Werte weitergeben.
-
-### Methodenreferenz `Klasse::methode`
-
-```java
-treeset.forEach(System.out::println);
-```
-
-Entspricht dem Lambda `x -> System.out.println(x)`: Jedes Element der Menge wird an `println` übergeben.
-
-```java
-Comparator.comparing(Schwein::getName);
-```
-
-Entspricht `(a, b) -> a.getName().compareTo(b.getName())`: „Vergleiche Schweine anhand ihres Namens."
-
-### Lambda-Ausdruck
-
-```java
-Document d = () -> System.out.println("Hier druckt ein Lambda");
-```
-
-Syntax: `(Parameter) -> Ausdruck`. Lambdas funktionieren überall dort, wo ein funktionales Interface erwartet wird (siehe `@FunctionalInterface`, Kapitel 8).
-
-### `forEach`
-
-Methode der Collections: führt für jedes Element die übergebene Aktion aus. Eine Alternative zur klassischen Schleife:
-
-```java
-for (Integer i : treeset) { System.out.println(i); }   // gleichwertig
-```
-
----
-
-## 15. Grafische Oberfläche mit AWT
+## 14. Grafische Oberfläche mit AWT
 
 `SimpleWindow/src/gui/Fenster.java` zeigt ein minimales Fenster mit dem **AWT** (*Abstract Window Toolkit*), der ältesten Java-GUI-Bibliothek.
 
@@ -962,13 +930,13 @@ public class Fenster extends Frame {
 ### Hinweise
 
 - `counter++` (Postfix) übergibt zuerst den alten Wert und erhöht danach.
-- Das Fenster lässt sich nicht über das X schließen, da kein `WindowListener` registriert ist (siehe Kapitel 17 zu `dispose()`). Beenden kann man das Programm über die IDE (Stop-Button).
-- Wie Fenster auf Tastatur und Maus reagieren, steht in Kapitel 16.
+- Das Fenster lässt sich nicht über das X schließen, da kein `WindowListener` registriert ist (siehe Kapitel 16 zu `dispose()`). Beenden kann man das Programm über die IDE (Stop-Button).
+- Wie Fenster auf Tastatur und Maus reagieren, steht in Kapitel 15.
 - In neuen Projekten verwendet man meist Swing (`JFrame`) oder JavaFX.
 
 ---
 
-## 16. Ereignisse und Listener (Events)
+## 15. Ereignisse und Listener (Events)
 
 Ab Tag 3 reagieren die Fenster auf Eingaben. Das Prinzip heißt **ereignisgesteuerte Programmierung**: Das Programm wartet, und das System ruft bei einem Ereignis (Taste, Mausklick …) passende Methoden auf.
 
@@ -1050,7 +1018,7 @@ Das übergebene `KeyEvent e` liefert Informationen, z. B. `e.getKeyCode()` (welc
 
 ---
 
-## 17. `switch`, `static import` und Fenster schließen
+## 16. `switch`, `static import` und Fenster schließen
 
 Das Projekt `Tag3_04KeyUebung` steuert ein Rechteck per Pfeiltasten:
 
@@ -1118,7 +1086,7 @@ public class Fenster extends Frame implements MouseMotionListener {
 
 ---
 
-## 18. Initialisierungsreihenfolge und Überschreiben im Konstruktor
+## 17. Initialisierungsreihenfolge und Überschreiben im Konstruktor
 
 `Uebung/src/main/Main.java` ist ein Rätsel dazu, **in welcher Reihenfolge** Java Code ausführt:
 
@@ -1176,7 +1144,7 @@ Nebenbei zeigt das Beispiel: Mehrere Klassen dürfen in einer Datei stehen, aber
 
 ---
 
-## 19. Speicherverwaltung und `finalize`
+## 18. Speicherverwaltung und `finalize`
 
 Java verwaltet Speicher automatisch: Der **Garbage Collector** (GC) gibt Objekte frei, die nicht mehr erreichbar sind.
 
@@ -1202,7 +1170,7 @@ protected void finalize() throws Throwable {
 
 ---
 
-## 20. Innere Klassen, anonyme Klassen und Adapter
+## 19. Innere Klassen, anonyme Klassen und Adapter
 
 Bisher hat das `Fenster` selbst den Listener implementiert (`implements KeyListener`) – mit vielen leeren Pflichtmethoden. `Tag3_07InnerClass` zeigt zwei bessere Wege.
 
@@ -1247,13 +1215,13 @@ addWindowListener(new MyWindowListener());
 | anonyme Klasse | kurzer, einmaliger Listener |
 | Lambda | nur wenn das Interface **eine** Methode hat (`ActionListener`) – `KeyListener` hat drei, geht also nicht |
 
-`windowClosing` löst das X-Problem aus Kapitel 15: Das Fenster lässt sich jetzt über das X schließen.
+`windowClosing` löst das X-Problem aus Kapitel 14: Das Fenster lässt sich jetzt über das X schließen.
 
 > **Polymorphie im Einsatz:** `addKeyListener` erwartet irgendein `KeyListener`. Ob Fenster, innere Klasse oder anonyme Klasse – *links der Typ* `KeyListener`, *rechts das Objekt*, das tatsächlich antwortet.
 
 ---
 
-## 21. Zeichnen ins Bild: `BufferedImage` und Doppelpufferung
+## 20. Zeichnen ins Bild: `BufferedImage` und Doppelpufferung
 
 Problem: `paint` wird bei jedem Verschieben oder Verdecken des Fensters neu aufgerufen und zeichnet auf eine **leere** Fläche. Alles, was der Benutzer vorher gemalt hat, wäre weg – denn `paint` kennt nur den aktuellen Zustand.
 
@@ -1290,15 +1258,15 @@ Die Aufgabenverteilung:
 | `mouseReleased` | Zustand ins **Bild** zeichnen |
 | `paint` | Bild **anzeigen** – verändert nichts |
 
-Das ist eine Variante der Regel aus Kapitel 16: *Ereignis → Zustand ändern → `repaint()` → `paint()` zeigt an.* Der Zustand ist hier das Bild selbst.
+Das ist eine Variante der Regel aus Kapitel 15: *Ereignis → Zustand ändern → `repaint()` → `paint()` zeigt an.* Der Zustand ist hier das Bild selbst.
 
 **Begriffe:** `BufferedImage` = Bild im Arbeitsspeicher mit Pixeln; `image.getGraphics()` = Zeichenstift, der in dieses Bild statt auf den Bildschirm malt (*Schattenfenster*, auch *Backbuffer*); `dispose()` gibt den Zeichenstift frei.
 
 ---
 
-## 22. Projekt: Ein einfacher Paint-Klon
+## 21. Projekt: Ein einfacher Paint-Klon
 
-Im Projekt `PaintClone` fließt alles aus Tag 3 zusammen: Fenster, Maus-Ereignisse, innere Klassen und das Bild im Speicher (Kapitel 21). Neu sind ein **Menü** und ein **`enum`**.
+Im Projekt `PaintClone` fließt alles aus Tag 3 zusammen: Fenster, Maus-Ereignisse, innere Klassen und das Bild im Speicher (Kapitel 20). Neu sind ein **Menü** und ein **`enum`**.
 
 Das Projekt besteht aus zwei Klassen:
 
@@ -1319,9 +1287,9 @@ Ein `enum` (*Aufzählungstyp*) ist eine Klasse mit einer **festen, abschließend
 
 - Die Werte schreibt man per Konvention in GROSSBUCHSTABEN (wie Konstanten).
 - `Form` ist hier *innerhalb* von `PaintClone` definiert; von außen heißt sie deshalb `PaintClone.Form`.
-- Mit `import static gui.PaintClone.Form.*;` (Kapitel 17) kann man kurz `LINIE` statt `PaintClone.Form.LINIE` schreiben.
+- Mit `import static gui.PaintClone.Form.*;` (Kapitel 16) kann man kurz `LINIE` statt `PaintClone.Form.LINIE` schreiben.
 - Vergleiche gehen sicher mit `==`, denn jeder Wert existiert genau einmal.
-- Mehr zu `enum` – mit Attributen, Konstruktor und Methoden – in Kapitel 23.
+- Mehr zu `enum` – mit Attributen, Konstruktor und Methoden – in Kapitel 22.
 
 ### `switch` über ein `enum`
 
@@ -1367,7 +1335,7 @@ Ein Klick auf einen Menüeintrag erzeugt ein `ActionEvent`. Der zuständige List
 public void actionPerformed(ActionEvent e)
 ```
 
-Deshalb braucht es hier keinen Adapter (Kapitel 20) – es gibt keine leeren Pflichtmethoden.
+Deshalb braucht es hier keinen Adapter (Kapitel 19) – es gibt keine leeren Pflichtmethoden.
 
 ### Ein Listener, viele Einträge: Werte per Konstruktor
 
@@ -1540,9 +1508,9 @@ Maus loslassen  → mouseReleased → vorschau = null
 
 ---
 
-## 23. Aufzählungstypen (`enum`) mit Eigenschaften
+## 22. Aufzählungstypen (`enum`) mit Eigenschaften
 
-Im Paint-Klon (Kapitel 22) war ein `enum` nur eine Liste von Namen. Das Projekt `Tag4_01Enums` zeigt, dass ein `enum` **eine vollwertige Klasse** ist: mit Attributen, Konstruktor und Methoden.
+Im Paint-Klon (Kapitel 21) war ein `enum` nur eine Liste von Namen. Das Projekt `Tag4_01Enums` zeigt, dass ein `enum` **eine vollwertige Klasse** ist: mit Attributen, Konstruktor und Methoden.
 
 Das Projekt besteht aus zwei Klassen:
 
@@ -1701,6 +1669,44 @@ JANUAR: Winter
 
 ---
 
+## 23. Methodenreferenzen und Lambdas
+
+> **Hinweis:** Lambdas (und später Streams) werden erst im weiteren Kursverlauf eingeführt. Bis dahin verwenden die Beispiele klassische Schleifen und Klassen. In `Tag1_01First` tauchen `forEach` und Methodenreferenzen schon als kleiner Vorgriff auf (Kapitel 8 und 10).
+
+Seit Java 8 kann man Funktionen als Werte weitergeben.
+
+### Methodenreferenz `Klasse::methode`
+
+```java
+treeset.forEach(System.out::println);
+```
+
+Entspricht dem Lambda `x -> System.out.println(x)`: Jedes Element der Menge wird an `println` übergeben.
+
+```java
+Comparator.comparing(Schwein::getName);
+```
+
+Entspricht `(a, b) -> a.getName().compareTo(b.getName())`: „Vergleiche Schweine anhand ihres Namens."
+
+### Lambda-Ausdruck
+
+```java
+Document d = () -> System.out.println("Hier druckt ein Lambda");
+```
+
+Syntax: `(Parameter) -> Ausdruck`. Lambdas funktionieren überall dort, wo ein funktionales Interface erwartet wird (siehe `@FunctionalInterface`, Kapitel 8).
+
+### `forEach`
+
+Methode der Collections: führt für jedes Element die übergebene Aktion aus. Eine Alternative zur klassischen Schleife:
+
+```java
+for (Integer i : treeset) { System.out.println(i); }   // gleichwertig
+```
+
+---
+
 ## 24. Kleine Stolpersteine in den Beispielen
 
 Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
@@ -1715,7 +1721,7 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 | `Stapel.push` | `index++` wird auch bei Fehlern erhöht. |
 | `Tag3_*/Fenster.java` | Vier Projekte mit gleich benannter Klasse `gui.Fenster` – jeweils ein eigenes Projekt. |
 | `Tag3_04KeyUebung` | Leere `keyTyped`/`keyReleased` sind Pflicht; `message` wird bei jeder Taste überschrieben; das Rechteck kann das Fenster verlassen. |
-| `Uebung` | Aufruf einer überschriebenen Methode im Oberklassen-Konstruktor (Kapitel 18). |
+| `Uebung` | Aufruf einer überschriebenen Methode im Oberklassen-Konstruktor (Kapitel 17). |
 | `tag3_06Linie` | Linie wird erst beim Loslassen gezeichnet (keine Vorschau); ungültige Startwerte `-1` werden nicht geprüft. Klassenname `gui.Fenster` wieder doppelt. |
 | `Tag3_07InnerClass` | Auskommentierte Variante `MyKeyListener` zeigt die Alternative zur anonymen Klasse; `dispose()` beendet das Programm nur, wenn kein anderes Fenster offen ist. |
 | `Tag3_05RechteckJagen` | `mouseDragged` ist leer – das Rechteck bewegt sich nur bei *nicht* gedrückter Taste. `paint` hat kein `setColor`/`fillRect`, es wird nur der Rahmen gezeichnet. |
