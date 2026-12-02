@@ -10,6 +10,11 @@ class A {
     static{
         System.out.println("A");
     }
+    {
+        System.out.println("D");
+    }
+
+
     public A() {
         System.out.println("B");
         foo();

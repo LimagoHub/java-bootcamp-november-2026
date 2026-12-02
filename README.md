@@ -19,9 +19,12 @@ Dieses Skript erklärt systematisch alle Java-Konzepte, die in den Beispielproje
 13. [Arrays](#13-arrays)
 14. [Methodenreferenzen und Lambdas](#14-methodenreferenzen-und-lambdas)
 15. [Grafische Oberfläche mit AWT](#15-grafische-oberfläche-mit-awt)
-16. [Speicherverwaltung und `finalize`](#16-speicherverwaltung-und-finalize)
-17. [Kleine Stolpersteine in den Beispielen](#17-kleine-stolpersteine-in-den-beispielen)
-18. [Glossar](#18-glossar)
+16. [Ereignisse und Listener (Events)](#16-ereignisse-und-listener-events)
+17. [`switch`, `static import` und Fenster schließen](#17-switch-static-import-und-fenster-schließen)
+18. [Initialisierungsreihenfolge und Überschreiben im Konstruktor](#18-initialisierungsreihenfolge-und-überschreiben-im-konstruktor)
+19. [Speicherverwaltung und `finalize`](#19-speicherverwaltung-und-finalize)
+20. [Kleine Stolpersteine in den Beispielen](#20-kleine-stolpersteine-in-den-beispielen)
+21. [Glossar](#21-glossar)
 
 ---
 
@@ -38,6 +41,11 @@ Das Repository enthält mehrere kleine IntelliJ-IDEA-Projekte. Jedes Projekt zei
 | `Tag2_01Rekursion` | Rekursion | Rekursive Methoden, Arrays kopieren |
 | `Tag2_03Office` | Interfaces und Vererbung | `@FunctionalInterface`, `implements` + `extends`, Polymorphie |
 | `SimpleWindow` | Fenster zeichnen | AWT, `Frame`, `paint`, Grafik-Primitive |
+| `Tag3_01SimpleEvent` | Erstes Ereignis | `KeyListener`, `addKeyListener`, `repaint` |
+| `Tag3_2MausIstRaus` | Mausereignisse | `MouseListener`, `mouseEntered`/`mouseExited` |
+| `Tag3_04KeyUebung` | Rechteck per Pfeiltasten steuern | `switch`-Ausdruck, `static import`, `dispose`, `getKeyCode` |
+| `Tag3_05RechteckJagen` | Ausgangspunkt für ein Spiel (in Arbeit) | Konstanten, Zeichnen eines Rechtecks |
+| `Uebung` | Rätsel zur Initialisierung | `static`-Block, Konstruktorreihenfolge, dynamische Bindung |
 
 Sie lassen sich einzeln in IntelliJ IDEA öffnen (Ordner jeweils als Projekt öffnen) oder per Kommandozeile kompilieren:
 
@@ -47,7 +55,7 @@ javac -d out src/office/*.java src/main/*.java
 java -cp out main.Main
 ```
 
-Die Namen der Ordner folgen dem Muster `Tag<Kurstag>_<Nummer><Thema>`.
+Die Namen der Ordner folgen dem Muster `Tag<Kurstag>_<Nummer><Thema>`. Das Skript wächst mit dem Kurs: Tag 1–2 behandeln die Sprachgrundlagen, ab Tag 3 kommen ereignisgesteuerte Programme dazu.
 
 ---
 
@@ -859,12 +867,207 @@ public class Fenster extends Frame {
 ### Hinweise
 
 - `counter++` (Postfix) übergibt zuerst den alten Wert und erhöht danach.
-- Das Fenster lässt sich nicht über das X schließen, da kein `WindowListener` registriert ist. Beenden kann man das Programm über die IDE (Stop-Button).
+- Das Fenster lässt sich nicht über das X schließen, da kein `WindowListener` registriert ist (siehe Kapitel 17 zu `dispose()`). Beenden kann man das Programm über die IDE (Stop-Button).
+- Wie Fenster auf Tastatur und Maus reagieren, steht in Kapitel 16.
 - In neuen Projekten verwendet man meist Swing (`JFrame`) oder JavaFX.
 
 ---
 
-## 16. Speicherverwaltung und `finalize`
+## 16. Ereignisse und Listener (Events)
+
+Ab Tag 3 reagieren die Fenster auf Eingaben. Das Prinzip heißt **ereignisgesteuerte Programmierung**: Das Programm wartet, und das System ruft bei einem Ereignis (Taste, Mausklick …) passende Methoden auf.
+
+### Das Beobachter-Muster (Listener)
+
+1. Ein **Listener-Interface** legt fest, welche Methoden bei Ereignissen aufgerufen werden (`KeyListener`, `MouseListener`).
+2. Die eigene Klasse **implementiert** dieses Interface.
+3. Sie **registriert** sich bei der Komponente (`addKeyListener(this)`).
+4. Tritt ein Ereignis auf, ruft die Komponente die passende Methode auf und übergibt ein **Event-Objekt** (`KeyEvent`, `MouseEvent`) mit Details.
+
+```java
+public class Fenster extends Frame implements KeyListener {
+
+    private String message = "Hallo";
+
+    public Fenster() {
+        addKeyListener(this);        // "this" meldet sich selbst als Zuhörer an
+        setSize(300, 300);
+        setVisible(true);
+    }
+
+    @Override
+    public void keyPressed(KeyEvent e) {
+        message = "Taste wurde gedrueckt";
+        repaint();                   // Neuzeichnen anfordern
+    }
+
+    @Override public void keyTyped(KeyEvent e)    { }   // leer, aber Pflicht
+    @Override public void keyReleased(KeyEvent e) { }
+}
+```
+
+Siehe `Tag3_01SimpleEvent`.
+
+### Pflicht zur Implementierung aller Methoden
+
+Wer ein Interface implementiert, muss **alle** abstrakten Methoden bereitstellen. `KeyListener` hat drei, `MouseListener` fünf. Nicht benötigte bleiben deshalb leer (`{ }`). (Das AWT bietet auch *Adapter*-Klassen wie `MouseAdapter`, bei denen man nur überschreibt, was man braucht.)
+
+### Die Listener im Projekt
+
+| Interface | Methoden | Auslöser |
+|---|---|---|
+| `KeyListener` | `keyPressed`, `keyReleased`, `keyTyped` | Taste gedrückt / losgelassen / Zeichen getippt |
+| `MouseListener` | `mouseClicked`, `mousePressed`, `mouseReleased`, `mouseEntered`, `mouseExited` | Mausaktionen und Betreten/Verlassen des Fensters |
+
+Beispiel Maus (`Tag3_2MausIstRaus`):
+
+```java
+@Override
+public void mouseEntered(MouseEvent e) {
+    message = "Maus ist zuhaus";
+    repaint();
+}
+@Override
+public void mouseExited(MouseEvent e) {
+    message = "Maus ist raus";
+    repaint();
+}
+```
+
+### Zustand ändern und `repaint()`
+
+Der Ablauf ist immer gleich:
+
+```
+Ereignis → Listener-Methode ändert Attribute (Zustand) → repaint() → paint() zeichnet den neuen Zustand
+```
+
+- `paint` **zeichnet nur**, es verändert nichts. Der Zustand (`message`, `x`, `y`) steckt in Attributen.
+- `repaint()` ruft `paint` nicht direkt auf, sondern bittet das System darum. Ohne `repaint()` würde sich die Anzeige nicht ändern.
+
+### `this` als Listener
+
+`addKeyListener(this)` funktioniert, weil `Fenster` selbst `KeyListener` ist. Ein Objekt kann dank Polymorphie überall dort übergeben werden, wo der Interface-Typ erwartet wird. (Alternativen: eigene Listener-Klasse, anonyme Klasse oder Lambda.)
+
+### Event-Objekte
+
+Das übergebene `KeyEvent e` liefert Informationen, z. B. `e.getKeyCode()` (welche Taste?). Bei `MouseEvent` gibt es u. a. `getX()` und `getY()`.
+
+---
+
+## 17. `switch`, `static import` und Fenster schließen
+
+Das Projekt `Tag3_04KeyUebung` steuert ein Rechteck per Pfeiltasten:
+
+```java
+import static java.awt.event.KeyEvent.*;
+
+@Override
+public void keyPressed(KeyEvent e) {
+    switch (e.getKeyCode()) {
+        case VK_ESCAPE -> dispose();
+        case VK_RIGHT  -> x++;
+        case VK_LEFT   -> x--;
+        case VK_DOWN   -> y++;
+        case VK_UP     -> y--;
+    }
+    message = "Taste wurde gedrueckt";
+    repaint();
+}
+```
+
+### `switch` mit Pfeilsyntax
+
+- Verzweigt anhand eines Wertes (`int`, `char`, `String`, `enum`).
+- Die Schreibweise `case X -> anweisung;` (seit Java 14) hat **kein Durchfallen** (*fall-through*) und braucht kein `break`.
+- Die ältere Variante mit `case X:` und `break;` läuft ohne `break` in den nächsten Fall weiter – eine klassische Fehlerquelle.
+- `default ->` deckt „alle anderen Fälle" ab.
+- Als **Ausdruck** liefert `switch` einen Wert: `String s = switch (n) { case 1 -> "eins"; default -> "viele"; };`
+
+### `static import`
+
+`import static java.awt.event.KeyEvent.*;` macht die statischen Elemente einer Klasse ohne Klassenname nutzbar: `VK_RIGHT` statt `KeyEvent.VK_RIGHT`. Praktisch für Konstanten, aber sparsam einsetzen, damit klar bleibt, woher ein Name kommt. Die `VK_...`-Werte (*Virtual Key*) sind `static final int`-Konstanten (Kapitel 6).
+
+### Mehrere Variablen deklarieren
+
+```java
+private int x, y;      // zwei Attribute gleichen Typs
+x = y = SIZE / 2;      // Mehrfachzuweisung (von rechts nach links)
+```
+
+### Fenster schließen: `dispose()`
+
+`dispose()` gibt die Fensterressourcen frei und schließt das Fenster. Bei ESC beendet sich im Beispiel also das Fenster; läuft kein weiteres, endet auch das Programm. Das X in der Titelleiste funktioniert bei AWT erst mit einem `WindowListener`.
+
+### Hinweis zu den Grenzen
+
+`x++` und `y--` verschieben das Rechteck um 1 Pixel pro Tastendruck; es gibt keine Begrenzung auf das Fenster. Die Idee aus `Punkt.setX` (Kapitel 5) liefert dafür eine Lösung.
+
+### `Tag3_05RechteckJagen`
+
+Startpunkt für ein „Rechteck jagen"-Spiel (in Arbeit): ein 50×50-Rechteck in der Fenstermitte (`x = y = SIZE / 2`). Es reagiert noch auf keine Ereignisse. Mögliche nächste Schritte: Listener ergänzen, das Rechteck bewegen, Treffer erkennen.
+
+---
+
+## 18. Initialisierungsreihenfolge und Überschreiben im Konstruktor
+
+`Uebung/src/main/Main.java` ist ein Rätsel dazu, **in welcher Reihenfolge** Java Code ausführt:
+
+```java
+public class Main {
+    public static void main(String[] args) {
+        new B();
+        new B();
+    }
+}
+class A {
+    static { System.out.println("A"); }
+    public A() {
+        System.out.println("B");
+        foo();
+    }
+    public void foo() { System.out.println("Hier ist Foo von a"); }
+}
+class B extends A {
+    public B() { System.out.println("C"); }
+    public void foo() { System.out.println("Hier ist Foo von b"); }
+}
+```
+
+**Ausgabe:**
+
+```
+A
+B
+Hier ist Foo von b
+C
+B
+Hier ist Foo von b
+C
+```
+
+### Erklärung
+
+1. **Statischer Block von `A`** läuft einmal, wenn die Klasse zum ersten Mal geladen wird (beim ersten `new B()`, da `B` zuerst `A` braucht). Beim zweiten `new B()` nicht mehr – darum steht „A" nur einmal.
+2. **Oberklassen-Konstruktor vor Unterklassen-Konstruktor:** Jeder Konstruktor beginnt implizit mit `super()`. Also läuft erst `A()` (Ausgabe „B"), dann der Rest von `B()` (Ausgabe „C").
+3. **Dynamische Bindung im Konstruktor:** In `A()` steht `foo()`. Das Objekt ist aber bereits ein `B`, daher wird `B.foo()` aufgerufen – obwohl der Konstruktor von `B` noch nicht gelaufen ist!
+
+### Reihenfolge allgemein
+
+```
+Klasse laden:  static-Initialisierung (Oberklasse → Unterklasse), einmalig
+new:           Attribute mit Standardwerten → Oberklassen-Konstruktor → Attribut-Initialisierer → Unterklassen-Konstruktor
+```
+
+### Warnung
+
+Rufe in Konstruktoren **keine überschreibbaren Methoden** auf. Die überschreibende Methode könnte auf Attribute der Unterklasse zugreifen, die noch nicht initialisiert sind (z. B. `null`). Mache die Methode `final` oder `private`.
+
+Nebenbei zeigt das Beispiel: Mehrere Klassen dürfen in einer Datei stehen, aber nur eine darf `public` sein und muss so heißen wie die Datei.
+
+---
+
+## 19. Speicherverwaltung und `finalize`
 
 Java verwaltet Speicher automatisch: Der **Garbage Collector** (GC) gibt Objekte frei, die nicht mehr erreichbar sind.
 
@@ -890,7 +1093,7 @@ protected void finalize() throws Throwable {
 
 ---
 
-## 17. Kleine Stolpersteine in den Beispielen
+## 20. Kleine Stolpersteine in den Beispielen
 
 Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 
@@ -905,6 +1108,9 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 | `Stapel(-10)` | Bricht sofort mit `StapelException("Init")` ab (siehe Kapitel 11). |
 | `Stapel.push` | `index++` wird auch bei Fehlern erhöht. |
 | `Tag2_03Office/Main` | `import office.Word;` wird nicht benutzt. |
+| `Tag3_*/Fenster.java` | Vier Projekte mit gleich benannter Klasse `gui.Fenster` – jeweils ein eigenes Projekt. |
+| `Tag3_04KeyUebung` | Leere `keyTyped`/`keyReleased` sind Pflicht; `message` wird bei jeder Taste überschrieben; das Rechteck kann das Fenster verlassen. |
+| `Uebung` | Aufruf einer überschriebenen Methode im Oberklassen-Konstruktor (Kapitel 18). |
 | Ordnernamen | Uneinheitlich (`tag1_03Stapel` vs. `Tag1_01First`) – auf case-sensitiven Systemen (Linux) unangenehm. |
 
 ### Übungsideen
@@ -917,10 +1123,13 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 6. Füge `Fenster` einen `WindowListener` hinzu, der das Programm beim Schließen beendet.
 7. Sortiere `TreeSet<Schwein>` absteigend nach Gewicht (`Comparator.reversed()`).
 8. Fange in `FehlerDemo` beide Exceptions getrennt in zwei `try`-Blöcken.
+9. Begrenze in `Tag3_04KeyUebung` das Rechteck auf das Fenster.
+10. Lass in `Tag3_05RechteckJagen` das Rechteck per `MouseListener` zu einer Zufallsposition springen (`Math.random()`), sobald man hineinklickt.
+11. Ergänze `Tag3_01SimpleEvent` um einen `WindowListener`, der beim Schließen `System.exit(0)` aufruft.
 
 ---
 
-## 18. Glossar
+## 21. Glossar
 
 | Begriff | Bedeutung |
 |---|---|
@@ -947,6 +1156,11 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 | **Garbage Collector** | Gibt nicht mehr benötigte Objekte frei |
 | **Autoboxing** | Automatische Umwandlung `int` ↔ `Integer` |
 | **Annotation** | Metadaten wie `@Override`, `@FunctionalInterface` |
+| **Listener** | Objekt, dessen Methoden bei einem Ereignis aufgerufen werden |
+| **Event** | Ereignisobjekt (`KeyEvent`, `MouseEvent`) mit Details zum Auslöser |
+| **Callback** | Methode, die das Framework statt des eigenen Codes aufruft |
+| **Dynamische Bindung** | Zur Laufzeit wird die Methode des tatsächlichen Objekttyps gewählt |
+| **`static import`** | Import statischer Elemente ohne Klassenname |
 | **Stacktrace** | Ausgabe der Aufrufkette zum Zeitpunkt einer Exception |
 
 ---
