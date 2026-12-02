@@ -1,1 +1,954 @@
-# java-bootcamp-november-2026
+# Java-Bootcamp November 2026 – Skript für Anfänger
+
+Dieses Skript erklärt systematisch alle Java-Konzepte, die in den Beispielprojekten dieses Repositories vorkommen. Jedes Kapitel enthält die Idee, ein kleines Beispiel und einen Verweis auf die Stelle im Projekt, wo du das Konzept im Original findest.
+
+## Inhaltsverzeichnis
+
+1. [Projektüberblick](#1-projektüberblick)
+2. [Grundlagen: Programme, Klassen, Pakete](#2-grundlagen-programme-klassen-pakete)
+3. [Klassen und Objekte](#3-klassen-und-objekte)
+4. [Konstruktoren und `this`](#4-konstruktoren-und-this)
+5. [Kapselung und Sichtbarkeit](#5-kapselung-und-sichtbarkeit)
+6. [Statische Elemente (`static`) und Konstanten (`final`)](#6-statische-elemente-static-und-konstanten-final)
+7. [Vererbung](#7-vererbung)
+8. [Interfaces](#8-interfaces)
+9. [Generics](#9-generics)
+10. [Collections, Sortieren und Vergleichen](#10-collections-sortieren-und-vergleichen)
+11. [Fehlerbehandlung (Exceptions)](#11-fehlerbehandlung-exceptions)
+12. [Rekursion](#12-rekursion)
+13. [Arrays](#13-arrays)
+14. [Methodenreferenzen und Lambdas](#14-methodenreferenzen-und-lambdas)
+15. [Grafische Oberfläche mit AWT](#15-grafische-oberfläche-mit-awt)
+16. [Speicherverwaltung und `finalize`](#16-speicherverwaltung-und-finalize)
+17. [Kleine Stolpersteine in den Beispielen](#17-kleine-stolpersteine-in-den-beispielen)
+18. [Glossar](#18-glossar)
+
+---
+
+## 1. Projektüberblick
+
+Das Repository enthält mehrere kleine IntelliJ-IDEA-Projekte. Jedes Projekt zeigt einen Themenblock.
+
+| Projekt | Thema | Zentrale Konzepte |
+|---|---|---|
+| `Tag1_01First` | Erste Klassen, Interfaces, Sortierung | Klassen, Konstruktoren, `static`, `Comparable`, `Comparator`, `TreeSet`, Interfaces mit `default`, Generics |
+| `Tag1_02Geometrie` | Geometrische Figuren | Vererbung, `super`, Überladen, Überschreiben, Kapselung, `toString` |
+| `tag1_03Stapel` | Datenstruktur Stapel | Generics, eigene Exceptions, `throws`, Polymorphie, Arrays |
+| `Tag2Fehler` | Fehlerbehandlung | `try`/`catch`, Multi-Catch, Laufzeitfehler |
+| `Tag2_01Rekursion` | Rekursion | Rekursive Methoden, Arrays kopieren |
+| `Tag2_03Office` | Interfaces und Vererbung | `@FunctionalInterface`, `implements` + `extends`, Polymorphie |
+| `SimpleWindow` | Fenster zeichnen | AWT, `Frame`, `paint`, Grafik-Primitive |
+
+Sie lassen sich einzeln in IntelliJ IDEA öffnen (Ordner jeweils als Projekt öffnen) oder per Kommandozeile kompilieren:
+
+```bash
+cd Tag2_03Office
+javac -d out src/office/*.java src/main/*.java
+java -cp out main.Main
+```
+
+Die Namen der Ordner folgen dem Muster `Tag<Kurstag>_<Nummer><Thema>`.
+
+---
+
+## 2. Grundlagen: Programme, Klassen, Pakete
+
+### Das kleinste Programm
+
+Ein Java-Programm besteht aus Klassen. Gestartet wird in der Methode `main`:
+
+```java
+public class Main {
+    public static void main(String[] args) {
+        System.out.println("Hallo Welt");
+    }
+}
+```
+
+- `public` – von überall aus sichtbar.
+- `static` – die Methode gehört zur Klasse, es muss kein Objekt existieren (siehe Kapitel 6). Die JVM kann `main` deshalb ohne Objekt aufrufen.
+- `void` – die Methode liefert keinen Rückgabewert.
+- `String[] args` – Kommandozeilenargumente.
+- `System.out.println(...)` – gibt Text mit Zeilenumbruch aus.
+
+### Pakete (`package`)
+
+Pakete gruppieren Klassen, ähnlich wie Ordner. Der Paketname steht in der ersten Zeile und muss zur Ordnerstruktur passen:
+
+```java
+package de.gothaer.tiere;   // Datei liegt in src/de/gothaer/tiere/
+```
+
+Mit `import` macht man Klassen aus anderen Paketen bekannt:
+
+```java
+import de.gothaer.tiere.Schwein;
+import java.util.TreeSet;
+import java.awt.*;           // alle Klassen des Pakets (Wildcard)
+```
+
+Siehe `Tag1_01First/src/de/gothaer/main/Main.java`, `Tag2_03Office/src/main/Main.java`.
+
+### Der „Main-Trick"
+
+In `Tag1_01First` und `Tag2_01Rekursion` steht:
+
+```java
+public static void main(String[] args) {
+    new Main().run();
+}
+private void run() { ... }
+```
+
+Der Trick: `main` ist statisch und kann keine normalen (Instanz-)Methoden direkt aufrufen. Deshalb erzeugt man ein Objekt der eigenen Klasse und ruft darauf `run()` auf. So kann der restliche Code ohne `static` geschrieben werden.
+
+### Kommentare
+
+```java
+// Einzeiliger Kommentar
+/* Mehrzeiliger
+   Kommentar */
+```
+
+---
+
+## 3. Klassen und Objekte
+
+Eine **Klasse** ist ein Bauplan, ein **Objekt** (Instanz) ist ein konkretes Exemplar nach diesem Bauplan.
+
+```java
+public class Schwein {
+    private String name;      // Attribut / Instanzvariable
+    private int gewicht;
+
+    public void fuettern() {  // Methode
+        gewicht = gewicht + 1;
+    }
+}
+```
+
+Objekte werden mit `new` erzeugt:
+
+```java
+Schwein s = new Schwein("Piggy");
+s.fuettern();                       // Methode auf dem Objekt aufrufen
+System.out.println(s.getGewicht()); // 11
+```
+
+Eine Klasse besteht aus:
+
+| Bestandteil | Beispiel | Zweck |
+|---|---|---|
+| Attribute (Felder) | `private String name;` | Zustand des Objekts |
+| Konstruktoren | `public Schwein(String name)` | Initialisieren eines neuen Objekts |
+| Methoden | `public void fuettern()` | Verhalten |
+
+Siehe `Tag1_01First/.../tiere/Schwein.java`, `tag1_03Stapel/.../tiere/Schwein.java`.
+
+### Datentypen
+
+Im Projekt kommen vor:
+
+| Typ | Art | Beispiel |
+|---|---|---|
+| `int` | primitiv, ganze Zahl | `int gewicht = 10;` |
+| `double` | primitiv, Kommazahl | `double radius;` |
+| `boolean` | primitiv, wahr/falsch | `boolean isEmpty()` |
+| `String` | Referenztyp, Text | `"Piggy"` |
+| `Integer` | Wrapper-Klasse für `int` | `TreeSet<Integer>` |
+
+Generische Typen wie `TreeSet<Integer>` können keine primitiven Typen aufnehmen – dafür gibt es die **Wrapper-Klassen** (`Integer`, `Double`, `Boolean` …). Java wandelt automatisch um (*Autoboxing*): `treeset.add(4)` wird zu `treeset.add(Integer.valueOf(4))`.
+
+### `toString()`
+
+Jede Klasse erbt von `Object` die Methode `toString()`. Sie wird bei `System.out.println(objekt)` automatisch aufgerufen. Wenn man sie überschreibt, erhält man lesbare Ausgaben:
+
+```java
+@Override
+public String toString() {
+    final StringBuilder sb = new StringBuilder("Schwein{");
+    sb.append("name='").append(name).append('\'');
+    sb.append(", gewicht=").append(gewicht);
+    sb.append('}');
+    return sb.toString();
+}
+// Ausgabe: Schwein{name='Piggy', gewicht=10}
+```
+
+Der **`StringBuilder`** ist die effiziente Variante, Texte aus vielen Teilen zusammenzubauen (statt vieler `+`-Verkettungen). Diese Methode wurde von der IDE generiert.
+
+---
+
+## 4. Konstruktoren und `this`
+
+Ein **Konstruktor** hat den Namen der Klasse, keinen Rückgabetyp und wird bei `new` ausgeführt.
+
+```java
+public Schwein(String name) {
+    this.name = name;     // this.name = Attribut, name = Parameter
+    this.gewicht = 10;
+}
+```
+
+### `this` als Selbstverweis
+
+`this` bezeichnet das aktuelle Objekt. Es unterscheidet Attribut und gleichnamigen Parameter.
+
+### Konstruktor-Überladung
+
+Eine Klasse darf mehrere Konstruktoren mit unterschiedlichen Parameterlisten haben (*Überladen*).
+
+### `this(...)` – Konstruktorverkettung
+
+Ein Konstruktor kann einen anderen Konstruktor derselben Klasse aufrufen, um Code-Wiederholung zu vermeiden. Der Aufruf muss die **erste Anweisung** sein.
+
+```java
+public Schwein() {
+    this("Nobody");        // ruft Schwein(String name) auf
+}
+```
+
+In `Kreis` laufen alle Konstruktoren in einem zusammen:
+
+```java
+public Kreis()                              { this(0, 0, 0); }
+public Kreis(double radius)                 { this(radius, 0, 0); }
+public Kreis(double x, double y)            { this(0, x, y); }
+public Kreis(double radius, double x, double y) {
+    super(x, y);
+    setRadius(radius);
+}
+```
+
+> **Achtung:** `Kreis(double)` und `Kreis(double, double)` unterscheiden sich nur durch die Anzahl der Parameter. Beim Aufruf `new Kreis(i, i)` ist daher *nicht* der Radius, sondern die Position (x, y) gemeint.
+
+### Standardkonstruktor
+
+Definiert man keinen Konstruktor, legt Java einen parameterlosen an. Sobald man selbst einen schreibt, entfällt dieser. In `WordPad` (leere Klasse) wird deshalb der Standardkonstruktor automatisch erzeugt.
+
+### `super(...)`
+
+`super(x, y)` ruft den Konstruktor der Oberklasse auf (siehe Kapitel 7).
+
+---
+
+## 5. Kapselung und Sichtbarkeit
+
+**Kapselung** (Information Hiding): Attribute sind `private`, der Zugriff läuft über Methoden. So kann die Klasse ungültige Zustände verhindern.
+
+| Modifizierer | Sichtbar für |
+|---|---|
+| `private` | nur die eigene Klasse |
+| *(ohne)* | alle Klassen im selben Paket |
+| `protected` | selbes Paket und Unterklassen |
+| `public` | alle |
+
+### Getter und Setter
+
+```java
+public String getName()              { return name; }
+public void   setName(String name)   { this.name = name; }
+```
+
+### Setter als Wächter
+
+In `Punkt` begrenzen die Setter den Wertebereich auf −10 … +10:
+
+```java
+private static final double MAX = 10.0;
+
+private void setX(double x) {
+    if (x >  MAX) x =  MAX;
+    if (x < -MAX) x = -MAX;
+    this.x = x;
+}
+```
+
+Egal von wo man `rechts(100)` aufruft – die Koordinate kann den Bereich nie verlassen. Das ist der eigentliche Nutzen der Kapselung.
+
+### Private Setter
+
+`Schwein.setGewicht` ist `private`. Das Gewicht kann von außen nur über `fuettern()` um 1 erhöht werden, nicht beliebig gesetzt werden. Dieses Muster nennt man *kontrollierte Zustandsänderung*.
+
+### Konstruktor ruft Setter
+
+`Punkt(double x, double y)` ruft `setX(x)` statt direkt `this.x = x`. Dadurch gilt die Begrenzung auch bei der Erzeugung.
+
+---
+
+## 6. Statische Elemente (`static`) und Konstanten (`final`)
+
+### `static` – gehört zur Klasse, nicht zum Objekt
+
+Ein statisches Attribut existiert genau **einmal** für die gesamte Klasse.
+
+```java
+private static int counter;           // gemeinsamer Zähler aller Schweine
+
+public Schwein(String name) {
+    ...
+    Schwein.counter++;                // jedes neue Schwein zählt hoch
+}
+
+public static int getCounter() {      // statische Methode: Aufruf Schwein.getCounter()
+    return counter;
+}
+```
+
+Regel: Statische Methoden dürfen nur auf statische Elemente direkt zugreifen (sie haben kein `this`).
+
+### Statischer Initialisierer („Klassenkonstruktor")
+
+```java
+static {
+    Schwein.counter = 0;
+}
+```
+
+Dieser Block läuft **einmal**, wenn die Klasse zum ersten Mal geladen wird – vor dem ersten Objekt. (Hier technisch überflüssig, da `int` ohnehin mit 0 startet. Er zeigt das Konzept.)
+
+### `final`
+
+| Verwendung | Bedeutung |
+|---|---|
+| `final` bei Variable/Attribut | darf nur einmal zugewiesen werden (Konstante) |
+| `final` bei Parameter | darf in der Methode nicht verändert werden |
+| `final` bei Klasse | keine Unterklassen möglich |
+| `final` bei Methode | nicht überschreibbar |
+
+Beispiele aus dem Projekt:
+
+```java
+private static final double MAX = 10.0;       // klassische Konstante
+private static final int DEFAULT_SIZE = 10;
+public void setName(final String name) { ... } // finaler Parameter
+```
+
+Konvention: Konstanten werden GROSS geschrieben.
+
+---
+
+## 7. Vererbung
+
+Mit `extends` erbt eine Unterklasse alle (nicht privaten) Attribute und Methoden der Oberklasse.
+
+```
+Object
+  └── Punkt          (x, y, rechts(), links(), ...)
+        └── Kreis    (zusätzlich: radius)
+```
+
+```java
+public class Kreis extends Punkt {
+    private double radius;
+    ...
+}
+```
+
+Ein `Kreis` **ist ein** `Punkt` (*is-a-Beziehung*) und kann alles, was ein `Punkt` kann, z. B. `kreis.rechts()`.
+
+### `Object` – die Wurzel
+
+Jede Klasse erbt direkt oder indirekt von `java.lang.Object`. `class Punkt extends Object` schreibt man normalerweise nicht, es gilt automatisch. Von `Object` kommen u. a. `toString()`, `equals()`, `hashCode()`, `finalize()`.
+
+### `super`
+
+- `super(...)` ruft den Konstruktor der Oberklasse auf (erste Anweisung!).
+- `super.methode()` ruft die Methode der Oberklasse auf.
+
+```java
+@Override
+public String toString() {
+    return super.toString() + ", radius=" + radius;
+}
+```
+
+### Überschreiben (`@Override`)
+
+Die Unterklasse ersetzt eine geerbte Methode durch eine eigene Version. Die Annotation `@Override` lässt den Compiler prüfen, ob die Methode wirklich existiert (schützt vor Tippfehlern).
+
+> **Überladen ≠ Überschreiben**
+> *Überladen:* gleicher Methodenname, andere Parameter (z. B. `rechts()` und `rechts(double)`).
+> *Überschreiben:* gleiche Signatur in einer Unterklasse, neue Implementierung.
+
+### Polymorphie
+
+Eine Variable vom Typ der Oberklasse kann ein Objekt der Unterklasse enthalten. Aufgerufen wird die Methode des **tatsächlichen** Objekttyps (*dynamische Bindung*):
+
+```java
+Object obj = new Kreis();
+System.out.println(obj.toString());   // ruft Kreis.toString() auf
+// Ausgabe: Kreis{x=0.0, y=0.0}, radius=0.0
+```
+
+Der Bezeichner `getClass().getSimpleName()` in `Punkt.toString()` liefert den Namen der tatsächlichen Klasse – daher steht dort `Kreis` und nicht `Punkt`.
+
+Siehe `Tag1_02Geometrie/src/application/Main.java`.
+
+### Einfachvererbung
+
+Java erlaubt pro Klasse nur **eine** Oberklasse (`extends`), aber beliebig viele Interfaces (`implements`).
+
+---
+
+## 8. Interfaces
+
+Ein **Interface** beschreibt, *was* eine Klasse können muss, aber nicht *wie*. Es ist ein Vertrag.
+
+```java
+public interface Document {
+    void drucken();       // implizit public abstract
+}
+```
+
+Eine Klasse erfüllt den Vertrag mit `implements`:
+
+```java
+public class Excel implements Document {
+    @Override
+    public void drucken() {
+        System.out.println("Hier druckt Excel");
+    }
+}
+```
+
+### Nutzung über das Interface (Programmieren gegen Schnittstellen)
+
+```java
+Document document = new Excel();   // Variable hat Interface-Typ
+document.drucken();                // "Hier druckt Excel"
+```
+
+Man kann `Excel` jederzeit durch `Word` ersetzen, ohne den restlichen Code zu ändern. Das macht Programme flexibel.
+
+### `extends` und `implements` kombinieren
+
+```java
+public class Word extends WordPad implements Document { ... }
+```
+
+Reihenfolge: erst `extends`, dann `implements`. Siehe `Tag2_03Office`.
+
+### `default`-Methoden
+
+Interfaces können Methoden mit fertiger Implementierung enthalten. Implementierende Klassen erben sie, dürfen sie aber überschreiben.
+
+```java
+public interface MyListe {
+    boolean moveNext();
+    boolean movePrev();
+    boolean empyt();
+
+    default boolean moveLast() {
+        if (empyt()) return false;
+        while (moveNext()) { }   // läuft bis zum Ende
+        return true;
+    }
+}
+```
+
+`moveLast()` wird allein aus den abstrakten Methoden gebaut – wer `MyListe` implementiert, bekommt `moveLast()` kostenlos.
+
+Ähnlich in `YAC<T>`: `le` („less or equal") ist über `eq` und `lt` definiert.
+
+### `@FunctionalInterface`
+
+Ein Interface mit **genau einer** abstrakten Methode ist ein *funktionales Interface*. Die Annotation lässt den Compiler das prüfen. Solche Interfaces können mit Lambdas implementiert werden (siehe Kapitel 14):
+
+```java
+Document d = () -> System.out.println("Lambda druckt");
+d.drucken();
+```
+
+### Abstrakte Klassen vs. Interfaces (Ausblick)
+
+Interfaces haben keinen Zustand (Attribute) und erlauben Mehrfach-Implementierung. Eine eigene Klasse kann so mehrere Rollen übernehmen, z. B. `class Schwein implements Comparable<Schwein>, Serializable`.
+
+---
+
+## 9. Generics
+
+**Generics** (Typparameter) machen Klassen typsicher und trotzdem wiederverwendbar.
+
+```java
+public class Stapel<HERBERT> {          // HERBERT ist ein Platzhalter für einen Typ
+    private HERBERT[] values;
+
+    public void push(HERBERT value) { ... }
+    public HERBERT pop() { ... }
+}
+```
+
+Beim Verwenden legt man den echten Typ fest:
+
+```java
+Stapel<Punkt>   punkte  = new Stapel<>();
+Stapel<Schwein> schweine = new Stapel<>();
+```
+
+- Der Compiler verhindert nun, ein `Schwein` auf einen `Stapel<Punkt>` zu legen.
+- Beim `pop()` ist kein Typecast nötig.
+- `<>` (*Diamond-Operator*): Der Compiler leitet den Typ aus der linken Seite ab.
+
+**Namenskonvention:** Platzhalter heißen üblicherweise `T` (Type), `E` (Element), `K`/`V` (Key/Value). Im Beispiel heißt er scherzhaft `HERBERT` – technisch ist jeder Bezeichner erlaubt. Auch `YAC<T>` ist generisch.
+
+### Generischer Array-Cast
+
+```java
+values = (HERBERT[]) new Object[size];
+```
+
+Java erlaubt kein `new HERBERT[size]` (Typinformation wird zur Laufzeit gelöscht – *Type Erasure*). Der Umweg über `Object[]` mit Cast erzeugt eine Compiler-Warnung („unchecked cast"), ist hier aber sicher, weil das Array privat bleibt.
+
+Siehe `tag1_03Stapel/src/container/Stapel.java`, `Tag1_01First/.../YAC.java`.
+
+---
+
+## 10. Collections, Sortieren und Vergleichen
+
+### `TreeSet`
+
+Ein `TreeSet<E>` ist eine **Menge** (keine Duplikate), die ihre Elemente **sortiert** hält.
+
+```java
+TreeSet<Integer> treeset = new TreeSet<>();
+treeset.add(4);
+treeset.add(5);
+treeset.add(3);
+treeset.add(5);               // Duplikat – wird ignoriert
+treeset.forEach(System.out::println);   // 3, 4, 5
+```
+
+Strings sortiert er alphabetisch: `acht, drei, sieben, zwei`.
+
+Woher weiß das `TreeSet`, was „kleiner" bedeutet? Es gibt zwei Wege:
+
+### a) Natürliche Ordnung: `Comparable<T>`
+
+Die Klasse selbst implementiert `compareTo`:
+
+```java
+public class Schwein implements Comparable<Schwein> {
+    public int compareTo(Schwein other) {
+        return gewicht - other.gewicht;
+    }
+}
+```
+
+Rückgabewert: negativ (ich bin kleiner), 0 (gleich), positiv (ich bin größer). `Integer` und `String` bringen das bereits mit.
+
+### b) Externe Ordnung: `Comparator<T>`
+
+Ein separates Objekt definiert die Reihenfolge – nützlich, wenn man die Klasse nicht ändern kann oder mehrere Ordnungen braucht.
+
+```java
+Comparator<Schwein> comparator = Comparator.comparing(Schwein::getName);
+comparator = comparator.thenComparing(Comparator.naturalOrder());
+
+TreeSet<Schwein> schweine = new TreeSet<>(comparator);
+```
+
+Das heißt: zuerst nach Name sortieren, bei gleichem Namen nach `compareTo` (also Gewicht).
+
+### Duplikate im `TreeSet`
+
+Ein `TreeSet` hält zwei Elemente für gleich, wenn der Vergleich `0` liefert:
+
+```java
+schweine.add(new Schwein("Piggy", 10));
+schweine.add(new Schwein("Piggy", 10));   // gleicher Name + Gewicht → Duplikat
+schweine.add(new Schwein("Babe", 12));
+// Ausgabe: Babe, Piggy  (zwei Elemente)
+```
+
+> **Hinweis:** `compareTo` mit Subtraktion (`gewicht - other.gewicht`) kann bei sehr großen Zahlen überlaufen. Sicherer ist `Integer.compare(gewicht, other.gewicht)`.
+
+### Weitere Hinweise
+
+- Die Variable wird oft mit dem **Interface/Obertyp** deklariert, z. B. `Set<Integer> s = new TreeSet<>();`.
+- Andere Collections (nicht im Projekt): `ArrayList`, `HashSet`, `HashMap`.
+
+Siehe `Tag1_01First/src/de/gothaer/main/Main.java`.
+
+---
+
+## 11. Fehlerbehandlung (Exceptions)
+
+Zur Laufzeit können Fehler auftreten. Java meldet sie als **Exception-Objekte**.
+
+### `try` / `catch`
+
+```java
+try {
+    int[] feld = new int[2];
+    feld[1000] = 100;       // Fehler! Index existiert nicht
+} catch (ArithmeticException | ArrayIndexOutOfBoundsException e) {
+    System.out.println(e.getMessage());
+}
+System.out.println("Das Programm läuft weiter.");
+```
+
+- Im `try`-Block steht der riskante Code.
+- Tritt eine Exception auf, springt Java sofort zum passenden `catch`; der Rest des `try`-Blocks wird übersprungen.
+- **Multi-Catch** (`A | B`): ein Block für mehrere Exception-Typen.
+- Ohne `catch` bricht das Programm mit Stacktrace ab.
+
+In `FehlerDemo` wird nur der erste Fehler behandelt: `feld[1000]` löst `ArrayIndexOutOfBoundsException` aus. Die Division `a / b` (ganzzahlig durch 0 → `ArithmeticException`) wird nie erreicht.
+
+### Die Exception-Hierarchie
+
+```
+Throwable
+├── Error                      (schwere JVM-Fehler, nicht behandeln)
+└── Exception
+    ├── RuntimeException       (unchecked)
+    │     ├── ArithmeticException
+    │     ├── ArrayIndexOutOfBoundsException
+    │     ├── NegativeArraySizeException
+    │     └── NullPointerException
+    └── ... (checked)          z. B. IOException, StapelException
+```
+
+| Art | Eigenschaft |
+|---|---|
+| **Checked** (`extends Exception`) | Compiler erzwingt `try/catch` oder `throws` |
+| **Unchecked** (`extends RuntimeException`) | keine Pflicht zur Behandlung, meist Programmierfehler |
+
+### Eigene Exception
+
+```java
+public class StapelException extends Exception {
+    public StapelException(String message) { super(message); }
+    public StapelException(String message, Throwable cause) { super(message, cause); }
+    ...
+}
+```
+
+Die verschiedenen Konstruktoren spiegeln die von `Exception` wider (von der IDE generiert). `cause` ermöglicht **Exception-Verkettung**: Man verpackt die ursprüngliche Ursache in einer fachlicheren Exception.
+
+### `throw` und `throws`
+
+- `throw new StapelException("Underflow");` – löst eine Exception **aus**.
+- `... pop() throws StapelException` – **deklariert** im Methodenkopf, dass sie auftreten kann. Aufrufer müssen sie behandeln oder selbst weiterreichen.
+
+```java
+public HERBERT pop() throws StapelException {
+    if (isEmpty()) throw new StapelException("Underflow");
+    return values[--index];
+}
+```
+
+### Weiterreichen und Behandeln
+
+In `tag1_03Stapel/src/main/Main.java`:
+
+```java
+public static void main(String[] args) {
+    try {
+        foo();
+    } catch (StapelException e) {
+        e.printStackTrace();       // gibt die Aufrufkette aus
+    }
+}
+
+private static void foo() throws StapelException { ... }   // reicht weiter
+```
+
+Die Exception steigt die Aufrufkette hinauf (`Stapel` → `foo` → `main`), bis jemand sie fängt.
+
+### Fehler übersetzen
+
+```java
+try {
+    values[index++] = value;
+} catch (Exception e) {
+    throw new StapelException("Overflow", e);   // low-level → fachlich
+}
+```
+
+Die technische `ArrayIndexOutOfBoundsException` wird in die fachlich aussagekräftige `StapelException("Overflow")` umgewandelt, die Ursprungsursache bleibt als `cause` erhalten.
+
+> **Beobachtung:** Im Beispiel wird `new Stapel<>(-10)` aufgerufen. `new Object[-10]` löst eine `NegativeArraySizeException` aus, die der Konstruktor in `StapelException("Init", e)` verpackt – das Programm endet sofort mit einem Stacktrace. Mit einer positiven Größe (z. B. `new Stapel<>(20)`) laufen die Pushes durch. Bei einer zu kleinen Größe käme es zu „Overflow".
+
+### Exceptions und Zustand
+
+Beachte in `push`: `values[index++] = value` erhöht `index` auch dann, wenn das Schreiben fehlschlägt (Postfix-Inkrement wird zuerst ausgewertet). Ein robuster Stapel würde vorher `isFull()` prüfen – dieser Check steht im Beispiel auskommentiert.
+
+---
+
+## 12. Rekursion
+
+Eine Methode ist **rekursiv**, wenn sie sich selbst aufruft. Jede Rekursion braucht:
+
+1. **Abbruchbedingung** (Basisfall) – sonst endlose Rekursion (`StackOverflowError`).
+2. **Rekursionsschritt** – ein kleineres Teilproblem.
+
+### Beispiel: Maximum eines Arrays
+
+```java
+int max(int[] data) {
+    if (data.length == 0) return Integer.MIN_VALUE;      // Abbruch
+    int ersterWert = data[0];
+    int maxOfRest  = max(Arrays.copyOfRange(data, 1, data.length));   // Rest
+    return ersterWert > maxOfRest ? ersterWert : maxOfRest;
+}
+```
+
+**Idee:** Das Maximum von `[31, 75, 92, 4, 53]` ist das größere von `31` und dem Maximum von `[75, 92, 4, 53]`.
+
+**Ablauf (vereinfacht):**
+
+```
+max([31,75,92,4,53])
+ └ max([75,92,4,53])
+    └ max([92,4,53])
+       └ max([4,53])
+          └ max([53])
+             └ max([])  → Integer.MIN_VALUE
+             53 > MIN_VALUE → 53
+          4 vs 53       → 53
+       92 vs 53         → 92
+    75 vs 92            → 92
+ 31 vs 92               → 92
+```
+
+Das Ergebnis ist 92.
+
+### Genutzte Bausteine
+
+- `Arrays.copyOfRange(array, von, bis)` – kopiert einen Teil eines Arrays (von inklusive, bis exklusive).
+- `Integer.MIN_VALUE` – kleinste `int`-Zahl, als „neutrales" Element für ein Maximum.
+- **Ternärer Operator** `bedingung ? a : b` – kurze Form von `if/else` als Ausdruck.
+- `System.out.printf("... %d", wert)` – formatierte Ausgabe; `%d` = ganze Zahl, `%s` = Text, `%f` = Kommazahl, `%n` = Zeilenumbruch.
+
+### Rekursion vs. Schleife
+
+Jede Rekursion lässt sich als Schleife schreiben. Diese Variante kopiert bei jedem Schritt das Array (Aufwand wächst quadratisch). Eine effizientere rekursive Version würde stattdessen einen Startindex übergeben.
+
+Siehe `Tag2_01Rekursion/src/application/Main.java`.
+
+---
+
+## 13. Arrays
+
+Ein **Array** ist eine Folge fester Länge von Elementen gleichen Typs.
+
+```java
+int[] values = {31, 75, 92, 4, 53};      // Array-Literal
+int[] feld   = new int[2];               // 2 Elemente, mit 0 vorbelegt
+
+feld[0] = 5;                             // Zugriff über Index (ab 0)
+int laenge = feld.length;                // Attribut, keine Methode!
+```
+
+- Der Index beginnt bei **0**, das letzte Element hat Index `length - 1`.
+- Ungültiger Index → `ArrayIndexOutOfBoundsException`.
+- Negative Größe → `NegativeArraySizeException`.
+- Die Länge ist nach dem Erzeugen unveränderlich.
+- Arrays sind Objekte; Variablen enthalten nur Referenzen.
+
+### Der Stapel als Array
+
+`Stapel` verwaltet ein Array `values` und einen Zeiger `index` auf die nächste freie Stelle:
+
+```
+push(a): values[0]=a, index=1
+push(b): values[1]=b, index=2
+pop():   index=1, liefert values[1]=b     ← LIFO
+```
+
+**LIFO** = *Last In, First Out*: Das zuletzt abgelegte Element wird zuerst entnommen. Die Ausgabe in `Main` ist daher gegenüber der Eingabe umgekehrt.
+
+### Schleifen
+
+```java
+for (int i = 0; i < 10; i++) { ... }       // Zählschleife
+while (!stapel.isEmpty()) { ... }          // Bedingungsschleife
+```
+
+### Kontrollstrukturen im Projekt
+
+| Konstrukt | Fundort |
+|---|---|
+| `if` | `Punkt.setX`, `Stapel.pop` |
+| `for` | `Stapel`-Main (Schleife mit `push`) |
+| `while` | `Stapel`-Main (`pop`), `MyListe.moveLast` |
+| `?:` | `Tag2_01Rekursion` |
+
+---
+
+## 14. Methodenreferenzen und Lambdas
+
+Seit Java 8 kann man Funktionen als Werte weitergeben.
+
+### Methodenreferenz `Klasse::methode`
+
+```java
+treeset.forEach(System.out::println);
+```
+
+Entspricht dem Lambda `x -> System.out.println(x)`: Jedes Element der Menge wird an `println` übergeben.
+
+```java
+Comparator.comparing(Schwein::getName);
+```
+
+Entspricht `(a, b) -> a.getName().compareTo(b.getName())`: „Vergleiche Schweine anhand ihres Namens."
+
+### Lambda-Ausdruck
+
+```java
+Document d = () -> System.out.println("Hier druckt ein Lambda");
+```
+
+Syntax: `(Parameter) -> Ausdruck`. Lambdas funktionieren überall dort, wo ein funktionales Interface erwartet wird (siehe `@FunctionalInterface`, Kapitel 8).
+
+### `forEach`
+
+Methode der Collections: führt für jedes Element die übergebene Aktion aus. Eine Alternative zur klassischen Schleife:
+
+```java
+for (Integer i : treeset) { System.out.println(i); }   // gleichwertig
+```
+
+---
+
+## 15. Grafische Oberfläche mit AWT
+
+`SimpleWindow/src/gui/Fenster.java` zeigt ein minimales Fenster mit dem **AWT** (*Abstract Window Toolkit*), der ältesten Java-GUI-Bibliothek.
+
+```java
+public class Fenster extends Frame {
+    private int counter = 0;
+
+    public Fenster() {
+        super("Ein schoenes Fenster");   // Titel über Oberklasse setzen
+        setSize(300, 300);               // Breite x Höhe in Pixel
+        setVisible(true);                // Fenster anzeigen
+    }
+
+    @Override
+    public void paint(final Graphics g) {
+        g.drawString("Hallo Fenster " + counter++, 100, 100);
+        g.drawLine(20, 20, 200, 200);
+        g.setColor(new Color(255, 200, 200));
+        g.fillRect(20, 30, 50, 50);
+    }
+
+    public static void main(String[] args) {
+        new Fenster();
+    }
+}
+```
+
+### Konzepte
+
+| Konzept | Erklärung |
+|---|---|
+| `extends Frame` | Das eigene Fenster **ist ein** AWT-Fenster (Vererbung) |
+| `paint(Graphics g)` | Wird vom System aufgerufen, wann immer das Fenster neu gezeichnet werden muss (Start, Verschieben, Größenänderung, Wiederherstellen) |
+| `Graphics` | „Zeichenstift"-Objekt mit Methoden wie `drawString`, `drawLine`, `fillRect`, `setColor` |
+| `Color(r, g, b)` | Farbe aus Rot-, Grün-, Blauanteil (je 0–255) |
+| Koordinaten | Ursprung `(0,0)` oben links, x wächst nach rechts, y **nach unten** |
+| Callback | Man ruft `paint` nicht selbst auf, sondern überschreibt es – das Framework ruft *dich* auf (*Hollywood-Prinzip*) |
+
+### Beobachtung zum `counter`
+
+`counter++` in `paint` zählt bei jedem Neuzeichnen hoch. Wenn du das Fenster verschiebst oder in der Größe änderst, siehst du „Hallo Fenster 1", „Hallo Fenster 2" usw. – ein schöner Beweis, dass `paint` mehrfach vom System aufgerufen wird.
+
+### Hinweise
+
+- `counter++` (Postfix) übergibt zuerst den alten Wert und erhöht danach.
+- Das Fenster lässt sich nicht über das X schließen, da kein `WindowListener` registriert ist. Beenden kann man das Programm über die IDE (Stop-Button).
+- In neuen Projekten verwendet man meist Swing (`JFrame`) oder JavaFX.
+
+---
+
+## 16. Speicherverwaltung und `finalize`
+
+Java verwaltet Speicher automatisch: Der **Garbage Collector** (GC) gibt Objekte frei, die nicht mehr erreichbar sind.
+
+In `Schwein` steht:
+
+```java
+@Override
+protected void finalize() throws Throwable {
+    System.out.println("Quuiek");
+    counter--;
+}
+```
+
+`finalize()` wird (theoretisch) aufgerufen, kurz bevor der GC ein Objekt entsorgt. Der Zähler soll dann wieder sinken.
+
+> **Wichtig:** `finalize()` ist seit Java 9 **deprecated** und wird in neueren Versionen entfernt. Es ist unzuverlässig (kein Zeitpunkt garantiert, evtl. nie aufgerufen). Moderne Alternativen: `try-with-resources` mit `AutoCloseable` bzw. `java.lang.ref.Cleaner`.
+
+### Wertvolle Begriffe
+
+- **Referenz:** Eine Variable eines Klassentyps enthält nur einen Verweis auf das Objekt.
+- **`null`:** „Verweist auf nichts". Ein Zugriff darauf löst eine `NullPointerException` aus.
+- **Stack/Heap:** lokale Variablen und Aufrufe liegen auf dem Stack, Objekte auf dem Heap.
+
+---
+
+## 17. Kleine Stolpersteine in den Beispielen
+
+Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
+
+| Stelle | Beobachtung |
+|---|---|
+| `MyListe.empyt()` | Tippfehler im Methodennamen (`empty`). Nach dem Umbenennen müssen alle Implementierungen angepasst werden. Die IDE-Funktion *Refactor → Rename* erledigt das. |
+| `Tag1_01First/.../Main.java` | `import com.sun.source.tree.Tree;` wird nicht benutzt – vermutlich versehentlich von der IDE-Autovervollständigung. Ungenutzte Imports bitte entfernen. |
+| `Tag1_02Geometrie` und `tag1_03Stapel` | `Punkt` und `Kreis` existieren doppelt (Copy-Paste). Besser: gemeinsame Bibliothek/Modul. |
+| `Tag1_01First` vs. `tag1_03Stapel` | Zwei verschiedene `Schwein`-Klassen (mit/ohne `Comparable`). |
+| `Kreis(double, double)` | Reihenfolge der Parameter ist bei überladenen Konstruktoren leicht zu verwechseln (siehe Kapitel 4). |
+| `FehlerDemo` | Die Division durch 0 wird nie erreicht, weil vorher bereits die Array-Exception auftritt. Tausche die Zeilen, um beide Fälle zu sehen. |
+| `Stapel(-10)` | Bricht sofort mit `StapelException("Init")` ab (siehe Kapitel 11). |
+| `Stapel.push` | `index++` wird auch bei Fehlern erhöht. |
+| `Tag2_03Office/Main` | `import office.Word;` wird nicht benutzt. |
+| Ordnernamen | Uneinheitlich (`tag1_03Stapel` vs. `Tag1_01First`) – auf case-sensitiven Systemen (Linux) unangenehm. |
+
+### Übungsideen
+
+1. Schreibe in `Tag1_01First` eine Klasse, die `MyListe` implementiert (z. B. auf Basis eines Arrays).
+2. Ergänze in `Stapel` eine Methode `peek()`, die das oberste Element liefert, ohne es zu entfernen.
+3. Schreibe die rekursive Funktion `max` so um, dass sie keine Array-Kopien erzeugt (Startindex als Parameter).
+4. Erweitere `Document` um `speichern()` und implementiere beide Methoden in `Word` und `Excel`. Was passiert mit `@FunctionalInterface`?
+5. Gib `Kreis` eine Methode `flaeche()` (π · r²) und überschreibe `toString`.
+6. Füge `Fenster` einen `WindowListener` hinzu, der das Programm beim Schließen beendet.
+7. Sortiere `TreeSet<Schwein>` absteigend nach Gewicht (`Comparator.reversed()`).
+8. Fange in `FehlerDemo` beide Exceptions getrennt in zwei `try`-Blöcken.
+
+---
+
+## 18. Glossar
+
+| Begriff | Bedeutung |
+|---|---|
+| **Klasse** | Bauplan für Objekte |
+| **Objekt / Instanz** | Konkretes Exemplar einer Klasse |
+| **Attribut / Feld** | Variable innerhalb einer Klasse |
+| **Methode** | Funktion innerhalb einer Klasse |
+| **Konstruktor** | Spezielle Methode zum Initialisieren eines Objekts |
+| **Überladen (Overloading)** | Gleicher Methodenname, verschiedene Parameter |
+| **Überschreiben (Overriding)** | Methode der Oberklasse in der Unterklasse neu implementieren |
+| **Vererbung** | Unterklasse übernimmt Eigenschaften der Oberklasse (`extends`) |
+| **Polymorphie** | Gleicher Aufruf, je nach Objekttyp unterschiedliches Verhalten |
+| **Kapselung** | Verbergen von Attributen hinter Methoden (`private` + Getter/Setter) |
+| **Interface** | Vertrag aus Methodenköpfen (`implements`) |
+| **Generics** | Klassen/Methoden mit Typparametern (`<T>`) |
+| **Exception** | Objekt, das einen Fehlerfall beschreibt |
+| **checked / unchecked** | Exceptions mit bzw. ohne Behandlungspflicht |
+| **Rekursion** | Methode ruft sich selbst auf |
+| **LIFO** | Last In, First Out (Stapel/Stack) |
+| **Lambda** | Anonyme Funktion `(x) -> ...` |
+| **Methodenreferenz** | Kurzform `Klasse::methode` |
+| **Paket (package)** | Namensraum zur Gruppierung von Klassen |
+| **JVM** | Java Virtual Machine – führt den Bytecode aus |
+| **Garbage Collector** | Gibt nicht mehr benötigte Objekte frei |
+| **Autoboxing** | Automatische Umwandlung `int` ↔ `Integer` |
+| **Annotation** | Metadaten wie `@Override`, `@FunctionalInterface` |
+| **Stacktrace** | Ausgabe der Aufrufkette zum Zeitpunkt einer Exception |
+
+---
+
+*Lizenz: siehe [LICENSE](LICENSE).*
