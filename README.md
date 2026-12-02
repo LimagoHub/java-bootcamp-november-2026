@@ -23,8 +23,10 @@ Dieses Skript erklärt systematisch alle Java-Konzepte, die in den Beispielproje
 17. [`switch`, `static import` und Fenster schließen](#17-switch-static-import-und-fenster-schließen)
 18. [Initialisierungsreihenfolge und Überschreiben im Konstruktor](#18-initialisierungsreihenfolge-und-überschreiben-im-konstruktor)
 19. [Speicherverwaltung und `finalize`](#19-speicherverwaltung-und-finalize)
-20. [Kleine Stolpersteine in den Beispielen](#20-kleine-stolpersteine-in-den-beispielen)
-21. [Glossar](#21-glossar)
+20. [Innere Klassen, anonyme Klassen und Adapter](#20-innere-klassen-anonyme-klassen-und-adapter)
+21. [Zeichnen ins Bild: `BufferedImage` und Doppelpufferung](#21-zeichnen-ins-bild-bufferedimage-und-doppelpufferung)
+22. [Kleine Stolpersteine in den Beispielen](#22-kleine-stolpersteine-in-den-beispielen)
+23. [Glossar](#23-glossar)
 
 ---
 
@@ -44,7 +46,9 @@ Das Repository enthält mehrere kleine IntelliJ-IDEA-Projekte. Jedes Projekt zei
 | `Tag3_01SimpleEvent` | Erstes Ereignis | `KeyListener`, `addKeyListener`, `repaint` |
 | `Tag3_2MausIstRaus` | Mausereignisse | `MouseListener`, `mouseEntered`/`mouseExited` |
 | `Tag3_04KeyUebung` | Rechteck per Pfeiltasten steuern | `switch`-Ausdruck, `static import`, `dispose`, `getKeyCode` |
-| `Tag3_05RechteckJagen` | Ausgangspunkt für ein Spiel (in Arbeit) | Konstanten, Zeichnen eines Rechtecks |
+| `Tag3_05RechteckJagen` | Rechteck folgt der Maus (Spiel in Arbeit) | `MouseMotionListener`, `mouseMoved`, Konstanten, sanftes Nachziehen |
+| `tag3_06Linie` | Linie mit der Maus ziehen | `BufferedImage` als „Schattenfenster", `mousePressed`/`mouseReleased`, `try`/`finally` |
+| `Tag3_07InnerClass` | Listener ohne `implements` am Fenster | anonyme Klasse, innere Klasse, `KeyAdapter`, `WindowAdapter` |
 | `Uebung` | Rätsel zur Initialisierung | `static`-Block, Konstruktorreihenfolge, dynamische Bindung |
 
 Sie lassen sich einzeln in IntelliJ IDEA öffnen (Ordner jeweils als Projekt öffnen) oder per Kommandozeile kompilieren:
@@ -381,7 +385,21 @@ Die Unterklasse ersetzt eine geerbte Methode durch eine eigene Version. Die Anno
 
 ### Polymorphie
 
-Eine Variable vom Typ der Oberklasse kann ein Objekt der Unterklasse enthalten. Aufgerufen wird die Methode des **tatsächlichen** Objekttyps (*dynamische Bindung*):
+> **Merksatz:** *Links der Typ, rechts das Objekt.*
+> Der **Typ links** bestimmt, **was ich aufrufen darf**. Das **Objekt rechts** bestimmt, **was tatsächlich passiert**.
+>
+> Oder kurz: **„Ein Aufruf – viele Verhaltensweisen."** Ich rufe immer dasselbe auf (`tier.sprich()`), und jedes Objekt antwortet auf seine Art.
+
+```java
+Document d = new Excel();   // links: Document (darf: drucken())  rechts: Excel (macht: Excel-Druck)
+d.drucken();                // "Hier druckt Excel"
+d = new Word();             // gleicher Aufruf, anderes Objekt ...
+d.drucken();                // ... anderes Ergebnis
+```
+
+Merkhilfe für die Prüfung: **Kein `if (x instanceof ...)` nötig – das Objekt weiß selbst, was es tut.**
+
+Genauer: Eine Variable vom Typ der Oberklasse kann ein Objekt der Unterklasse enthalten. Aufgerufen wird die Methode des **tatsächlichen** Objekttyps (*dynamische Bindung*):
 
 ```java
 Object obj = new Kreis();
@@ -584,6 +602,54 @@ Siehe `Tag1_01First/src/de/gothaer/main/Main.java`.
 
 Zur Laufzeit können Fehler auftreten. Java meldet sie als **Exception-Objekte**.
 
+### Die wichtigste Idee: Ablauflogik und Fehlerbehandlungslogik trennen
+
+> **Merksatz:** *Im `try` steht, was ich **will**. Im `catch` steht, was ich tue, wenn es **nicht klappt**.*
+
+Jedes Programm hat zwei Geschichten:
+
+| | Ablauflogik („Happy Path") | Fehlerbehandlungslogik |
+|---|---|---|
+| **Frage** | Was soll passieren, wenn alles gut geht? | Was tun wir, wenn etwas schiefgeht? |
+| **Wo?** | im `try`-Block bzw. im normalen Methodenrumpf | im `catch`-/`finally`-Block |
+| **Beispiel** | Bild laden, Linie zeichnen, Wert vom Stapel holen | Meldung anzeigen, aufräumen, Ersatzwert nehmen |
+
+**Früher (ohne Exceptions)** mischte man beides – nach jedem Schritt eine Prüfung des Rückgabewerts:
+
+```java
+// Ablauf und Fehlerprüfung ineinander verschränkt – schwer lesbar
+int rc = oeffnen(datei);
+if (rc != 0) { meldung("Fehler beim Öffnen"); return; }
+rc = schreiben(datei, daten);
+if (rc != 0) { schliessen(datei); meldung("Fehler beim Schreiben"); return; }
+rc = schliessen(datei);
+if (rc != 0) { meldung("Fehler beim Schließen"); return; }
+```
+
+**Mit Exceptions** liest sich der Ablauf am Stück, die Fehlerbehandlung steht getrennt darunter:
+
+```java
+try {
+    // ---- Ablauflogik: so soll es laufen ----
+    oeffnen(datei);
+    schreiben(datei, daten);
+    schliessen(datei);
+} catch (IOException e) {
+    // ---- Fehlerbehandlungslogik: nur wenn etwas schiefging ----
+    meldung("Speichern fehlgeschlagen: " + e.getMessage());
+}
+```
+
+Wer den Ablauf verstehen will, liest nur den `try`-Block. Wer wissen will, was bei Problemen geschieht, liest nur die `catch`-Blöcke. Genau diese **Trennung der Zuständigkeiten** ist der Hauptnutzen von Exceptions – nicht das Abfangen an sich.
+
+Daraus folgen drei Faustregeln:
+
+1. **Keine Ablauflogik im `catch`.** Der `catch`-Block ist kein zweiter Programmpfad für normale Fälle (also nicht „Exception als `if`-Ersatz" benutzen).
+2. **Keine Fehlerprüfungen im Ablauf**, die eine Exception schon erledigt. Der Ablaufcode bleibt schlank.
+3. **Fehler dort behandeln, wo man etwas Sinnvolles tun kann.** Die Methode, die einen Fehler entdeckt (`Stapel.pop`), wirft nur (`throw`); erst die Schicht, die entscheiden kann (z. B. Dialog an den Benutzer), fängt (`catch`). Dazwischen steht nur `throws`.
+
+Eine dritte Rolle hat `finally`: Es ist **Aufräumlogik**, die immer läuft – egal ob der Ablauf gelungen ist oder nicht (siehe unten und `tag3_06Linie`).
+
 ### `try` / `catch`
 
 ```java
@@ -662,7 +728,31 @@ public static void main(String[] args) {
 private static void foo() throws StapelException { ... }   // reicht weiter
 ```
 
-Die Exception steigt die Aufrufkette hinauf (`Stapel` → `foo` → `main`), bis jemand sie fängt.
+Die Exception steigt die Aufrufkette hinauf (`Stapel` → `foo` → `main`), bis jemand sie fängt. Zwischen `Stapel` und `main` enthält `foo` **keinerlei Fehlerbehandlung** – nur den Ablauf und ein `throws`. Das ist die Trennung in Reinform.
+
+### `finally` – Aufräumen, egal was passiert
+
+```java
+Graphics schattenfenster = null;
+try {
+    schattenfenster = image.getGraphics();                  // Ablauf
+    schattenfenster.drawLine(x1, y1, e.getX(), e.getY());   // Ablauf
+} finally {
+    if (schattenfenster != null) schattenfenster.dispose(); // Aufräumen – läuft immer
+}
+```
+
+Der `finally`-Block wird nach dem `try` (und nach einem eventuellen `catch`) **immer** ausgeführt. So wird die Ressource freigegeben, auch wenn mitten im Ablauf eine Exception fliegt. (In `tag3_06Linie` fehlt die `null`-Prüfung – schlägt `getGraphics()` fehl, würde das `finally` selbst eine `NullPointerException` auslösen. Ein typischer Stolperstein: Auch die Aufräumlogik muss fehlerfrei sein.)
+
+Eleganter geht es mit **try-with-resources** für Klassen, die `AutoCloseable` implementieren – das `close()` ruft Java automatisch auf:
+
+```java
+try (BufferedWriter w = Files.newBufferedWriter(pfad)) {
+    w.write(text);                       // Ablauf – kein finally nötig
+} catch (IOException e) {
+    System.out.println("Fehler: " + e.getMessage());   // Fehlerbehandlung
+}
+```
 
 ### Fehler übersetzen
 
@@ -1005,7 +1095,21 @@ x = y = SIZE / 2;      // Mehrfachzuweisung (von rechts nach links)
 
 ### `Tag3_05RechteckJagen`
 
-Startpunkt für ein „Rechteck jagen"-Spiel (in Arbeit): ein 50×50-Rechteck in der Fenstermitte (`x = y = SIZE / 2`). Es reagiert noch auf keine Ereignisse. Mögliche nächste Schritte: Listener ergänzen, das Rechteck bewegen, Treffer erkennen.
+Startpunkt für ein „Rechteck jagen"-Spiel (in Arbeit): ein 50×50-Rechteck startet in der Fenstermitte (`x = y = SIZE / 2`) und folgt der Maus – allerdings nur ein Zwanzigstel des Weges pro Mausbewegung, es „hinkt hinterher":
+
+```java
+public class Fenster extends Frame implements MouseMotionListener {
+    @Override
+    public void mouseMoved(final MouseEvent e) {
+        x += (e.getX() - x) / 20;    // 5 % der Distanz zum Mauszeiger
+        y += (e.getY() - y) / 20;
+        repaint();
+    }
+    @Override public void mouseDragged(final MouseEvent e) { }   // Pflicht, aber leer
+}
+```
+
+`MouseMotionListener` hat zwei Methoden: `mouseMoved` (Maus bewegt) und `mouseDragged` (bewegt **bei gedrückter Taste**). Mögliche nächste Schritte: Treffer erkennen, Rechteck vor der Maus „fliehen" lassen.
 
 ---
 
@@ -1093,7 +1197,101 @@ protected void finalize() throws Throwable {
 
 ---
 
-## 20. Kleine Stolpersteine in den Beispielen
+## 20. Innere Klassen, anonyme Klassen und Adapter
+
+Bisher hat das `Fenster` selbst den Listener implementiert (`implements KeyListener`) – mit vielen leeren Pflichtmethoden. `Tag3_07InnerClass` zeigt zwei bessere Wege.
+
+### Adapter-Klassen
+
+Ein **Adapter** (`KeyAdapter`, `MouseAdapter`, `WindowAdapter`) implementiert das Listener-Interface bereits mit lauter leeren Methoden. Man erbt davon und überschreibt nur, was man braucht.
+
+### Anonyme Klasse
+
+Eine Klasse ohne Namen, die genau an der Stelle definiert und instanziiert wird, wo man sie braucht:
+
+```java
+addKeyListener(new KeyAdapter() {
+    @Override
+    public void keyPressed(final KeyEvent e) {
+        beenden();               // Zugriff auf die Methode des umgebenden Fensters
+    }
+});
+```
+
+Lesen: „Erzeuge ein Objekt einer namenlosen Unterklasse von `KeyAdapter`, die `keyPressed` überschreibt."
+
+### Innere (Member-)Klasse
+
+Eine Klasse **innerhalb** einer Klasse. Sie sieht alle Attribute und Methoden der äußeren Klasse – auch die `private`n:
+
+```java
+private class MyWindowListener extends WindowAdapter {
+    @Override
+    public void windowClosing(final WindowEvent e) {
+        beenden();               // private Methode der äußeren Klasse
+    }
+}
+...
+addWindowListener(new MyWindowListener());
+```
+
+| Variante | Wann? |
+|---|---|
+| `this` als Listener | sehr kleine Beispiele, nur ein Ereignistyp |
+| innere Klasse | Listener braucht einen Namen oder wird mehrfach genutzt |
+| anonyme Klasse | kurzer, einmaliger Listener |
+| Lambda | nur wenn das Interface **eine** Methode hat (`ActionListener`) – `KeyListener` hat drei, geht also nicht |
+
+`windowClosing` löst das X-Problem aus Kapitel 15: Das Fenster lässt sich jetzt über das X schließen.
+
+> **Polymorphie im Einsatz:** `addKeyListener` erwartet irgendein `KeyListener`. Ob Fenster, innere Klasse oder anonyme Klasse – *links der Typ* `KeyListener`, *rechts das Objekt*, das tatsächlich antwortet.
+
+---
+
+## 21. Zeichnen ins Bild: `BufferedImage` und Doppelpufferung
+
+Problem: `paint` wird bei jedem Verschieben oder Verdecken des Fensters neu aufgerufen und zeichnet auf eine **leere** Fläche. Alles, was der Benutzer vorher gemalt hat, wäre weg – denn `paint` kennt nur den aktuellen Zustand.
+
+Lösung (`tag3_06Linie`): Die Zeichnung wird in einem **Bild im Speicher** festgehalten. `paint` kopiert nur noch dieses Bild auf den Bildschirm.
+
+```java
+private BufferedImage image = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_RGB);
+
+@Override
+public void paint(final Graphics g) {
+    g.drawImage(image, 0, 0, this);          // nur anzeigen
+}
+
+@Override
+public void mousePressed(final MouseEvent e)  { x1 = e.getX(); y1 = e.getY(); }   // Startpunkt merken
+
+@Override
+public void mouseReleased(final MouseEvent e) {
+    Graphics schattenfenster = image.getGraphics();   // Zeichenstift fürs Bild
+    try {
+        schattenfenster.drawLine(x1, y1, e.getX(), e.getY());   // ins Bild zeichnen
+    } finally {
+        schattenfenster.dispose();                    // Stift freigeben
+    }
+    repaint();                                        // Bild neu anzeigen
+}
+```
+
+Die Aufgabenverteilung:
+
+| Methode | Aufgabe |
+|---|---|
+| `mousePressed` | Zustand merken (Startpunkt) |
+| `mouseReleased` | Zustand ins **Bild** zeichnen |
+| `paint` | Bild **anzeigen** – verändert nichts |
+
+Das ist eine Variante der Regel aus Kapitel 16: *Ereignis → Zustand ändern → `repaint()` → `paint()` zeigt an.* Der Zustand ist hier das Bild selbst.
+
+**Begriffe:** `BufferedImage` = Bild im Arbeitsspeicher mit Pixeln; `image.getGraphics()` = Zeichenstift, der in dieses Bild statt auf den Bildschirm malt (*Schattenfenster*, auch *Backbuffer*); `dispose()` gibt den Zeichenstift frei.
+
+---
+
+## 22. Kleine Stolpersteine in den Beispielen
 
 Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 
@@ -1111,6 +1309,9 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 | `Tag3_*/Fenster.java` | Vier Projekte mit gleich benannter Klasse `gui.Fenster` – jeweils ein eigenes Projekt. |
 | `Tag3_04KeyUebung` | Leere `keyTyped`/`keyReleased` sind Pflicht; `message` wird bei jeder Taste überschrieben; das Rechteck kann das Fenster verlassen. |
 | `Uebung` | Aufruf einer überschriebenen Methode im Oberklassen-Konstruktor (Kapitel 18). |
+| `tag3_06Linie` | `finally` ruft `schattenfenster.dispose()` ohne `null`-Prüfung auf; Linie wird erst beim Loslassen gezeichnet (keine Vorschau); ungültige Startwerte `-1` werden nicht geprüft. Klassenname `gui.Fenster` wieder doppelt. |
+| `Tag3_07InnerClass` | Auskommentierte Variante `MyKeyListener` zeigt die Alternative zur anonymen Klasse; `dispose()` beendet das Programm nur, wenn kein anderes Fenster offen ist. |
+| `Tag3_05RechteckJagen` | `mouseDragged` ist leer – das Rechteck bewegt sich nur bei *nicht* gedrückter Taste. `paint` hat kein `setColor`/`fillRect`, es wird nur der Rahmen gezeichnet. |
 | Ordnernamen | Uneinheitlich (`tag1_03Stapel` vs. `Tag1_01First`) – auf case-sensitiven Systemen (Linux) unangenehm. |
 
 ### Übungsideen
@@ -1129,7 +1330,7 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 
 ---
 
-## 21. Glossar
+## 23. Glossar
 
 | Begriff | Bedeutung |
 |---|---|
@@ -1141,11 +1342,19 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 | **Überladen (Overloading)** | Gleicher Methodenname, verschiedene Parameter |
 | **Überschreiben (Overriding)** | Methode der Oberklasse in der Unterklasse neu implementieren |
 | **Vererbung** | Unterklasse übernimmt Eigenschaften der Oberklasse (`extends`) |
-| **Polymorphie** | Gleicher Aufruf, je nach Objekttyp unterschiedliches Verhalten |
+| **Polymorphie** | *Links der Typ (was ich darf), rechts das Objekt (was passiert).* Ein Aufruf, viele Verhaltensweisen |
 | **Kapselung** | Verbergen von Attributen hinter Methoden (`private` + Getter/Setter) |
 | **Interface** | Vertrag aus Methodenköpfen (`implements`) |
 | **Generics** | Klassen/Methoden mit Typparametern (`<T>`) |
 | **Exception** | Objekt, das einen Fehlerfall beschreibt |
+| **Ablauflogik** | Der Weg, wenn alles gut geht (`try`-Block, Methodenrumpf) |
+| **Fehlerbehandlungslogik** | Was bei Problemen geschieht (`catch`, `finally`) – getrennt vom Ablauf |
+| **`finally`** | Aufräumcode, der immer läuft |
+| **try-with-resources** | `try (Ressource r = ...)` – schließt `AutoCloseable` automatisch |
+| **Adapter** | Listener-Klasse mit leeren Methoden, von der man erbt (`KeyAdapter`) |
+| **Anonyme Klasse** | Namenlose Klasse, an Ort und Stelle definiert und instanziiert |
+| **Innere Klasse** | Klasse in einer Klasse, sieht auch deren `private`-Elemente |
+| **`BufferedImage`** | Bild im Speicher, in das man mit `Graphics` zeichnen kann |
 | **checked / unchecked** | Exceptions mit bzw. ohne Behandlungspflicht |
 | **Rekursion** | Methode ruft sich selbst auf |
 | **LIFO** | Last In, First Out (Stapel/Stack) |
