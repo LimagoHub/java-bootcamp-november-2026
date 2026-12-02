@@ -3,6 +3,7 @@ package gui;
 import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
+import static java.awt.event.KeyEvent.*;
 
 public class Fenster extends Frame implements KeyListener {
 
@@ -38,10 +39,13 @@ public class Fenster extends Frame implements KeyListener {
     @Override
     public void keyPressed(final KeyEvent e) {
 
-        if(e.getKeyCode() == KeyEvent.VK_ESCAPE){
-            dispose();
+        switch (e.getKeyCode()){
+            case VK_ESCAPE-> dispose();
+            case VK_RIGHT -> x++;
+            case VK_LEFT -> x --;
+            case VK_DOWN -> y++;
+            case VK_UP -> y--;
         }
-
         message = "Taste wurde gedrueckt";
         repaint();
     }
