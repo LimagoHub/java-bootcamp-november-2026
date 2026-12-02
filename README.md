@@ -26,8 +26,9 @@ Dieses Skript erklärt systematisch alle Java-Konzepte, die in den Beispielproje
 20. [Innere Klassen, anonyme Klassen und Adapter](#20-innere-klassen-anonyme-klassen-und-adapter)
 21. [Zeichnen ins Bild: `BufferedImage` und Doppelpufferung](#21-zeichnen-ins-bild-bufferedimage-und-doppelpufferung)
 22. [Projekt: Ein einfacher Paint-Klon](#22-projekt-ein-einfacher-paint-klon)
-23. [Kleine Stolpersteine in den Beispielen](#23-kleine-stolpersteine-in-den-beispielen)
-24. [Glossar](#24-glossar)
+23. [Aufzählungstypen (`enum`) mit Eigenschaften](#23-aufzählungstypen-enum-mit-eigenschaften)
+24. [Kleine Stolpersteine in den Beispielen](#24-kleine-stolpersteine-in-den-beispielen)
+25. [Glossar](#25-glossar)
 
 ---
 
@@ -51,6 +52,7 @@ Das Repository enthält mehrere kleine IntelliJ-IDEA-Projekte. Jedes Projekt zei
 | `tag3_06Linie` | Linie mit der Maus ziehen | `BufferedImage` als „Schattenfenster", `mousePressed`/`mouseReleased`, `try`/`finally` |
 | `Tag3_07InnerClass` | Listener ohne `implements` am Fenster | anonyme Klasse, innere Klasse, `KeyAdapter`, `WindowAdapter` |
 | `PaintClone` | Einfacher Paint-Klon (Tagesprojekt) | `enum`, `switch` über `enum`, `MenuBar`/`Menu`/`MenuItem`, `ActionListener`, innere Listener-Klassen mit Konstruktor-Parameter, `BufferedImage` |
+| `Tag4_01Enums` | Monate als Aufzählungstyp | `enum` mit Attribut, Konstruktor und Methoden, `values()`, `valueOf()`, `ordinal()`, `switch` über `enum` |
 | `Uebung` | Rätsel zur Initialisierung | `static`-Block, Konstruktorreihenfolge, dynamische Bindung |
 
 Sie lassen sich einzeln in IntelliJ IDEA öffnen (Ordner jeweils als Projekt öffnen) oder per Kommandozeile kompilieren:
@@ -61,7 +63,7 @@ javac -d out src/office/*.java src/main/*.java
 java -cp out main.Main
 ```
 
-Die Namen der Ordner folgen dem Muster `Tag<Kurstag>_<Nummer><Thema>`. Das Skript wächst mit dem Kurs: Tag 1–2 behandeln die Sprachgrundlagen, ab Tag 3 kommen ereignisgesteuerte Programme dazu.
+Die Namen der Ordner folgen dem Muster `Tag<Kurstag>_<Nummer><Thema>`. Das Skript wächst mit dem Kurs: Tag 1–2 behandeln die Sprachgrundlagen, ab Tag 3 kommen ereignisgesteuerte Programme dazu, Tag 4 vertieft Sprachmittel wie `enum`.
 
 ---
 
@@ -1319,6 +1321,7 @@ Ein `enum` (*Aufzählungstyp*) ist eine Klasse mit einer **festen, abschließend
 - `Form` ist hier *innerhalb* von `PaintClone` definiert; von außen heißt sie deshalb `PaintClone.Form`.
 - Mit `import static gui.PaintClone.Form.*;` (Kapitel 17) kann man kurz `LINIE` statt `PaintClone.Form.LINIE` schreiben.
 - Vergleiche gehen sicher mit `==`, denn jeder Wert existiert genau einmal.
+- Mehr zu `enum` – mit Attributen, Konstruktor und Methoden – in Kapitel 23.
 
 ### `switch` über ein `enum`
 
@@ -1444,18 +1447,261 @@ repaint();
 
 Die Variable wird **vor** dem `try` mit `null` angelegt, damit sie im `finally` sichtbar ist. Schlägt schon `getGraphics()` fehl, ist sie noch `null` – daher die Prüfung, sonst gäbe es im `finally` zusätzlich eine `NullPointerException`.
 
+### Vorschau beim Ziehen
+
+Ohne Vorschau sieht man erst beim Loslassen, was entsteht. Mit Vorschau „wandert" die Form mit der Maus mit. Die Schwierigkeit: Die Vorschau darf **nicht ins Bild** gezeichnet werden – sonst bliebe bei jeder Mausbewegung eine Form hängen, und am Ende wäre das Bild voller „Geister".
+
+Die Lösung sind **zwei Ebenen**:
+
+| Ebene | Wo? | Wie lange? |
+|---|---|---|
+| Fertige Zeichnung | im `BufferedImage` | dauerhaft |
+| Vorschau | nur auf dem Bildschirm, in `paint()` über das Bild gemalt | bis zum nächsten `repaint()` |
+
+**1. Zustand für die Vorschau** – ein Attribut im Fenster:
+
+```java
+// null = es wird gerade nichts gezogen, also auch keine Vorschau anzeigen.
+private Rectangle vorschau = null;
+```
+
+**2. Ein neues Ereignis: `mouseDragged`** – kommt bei *jeder* Mausbewegung mit gedrückter Taste:
+
+```java
+@Override
+public void mouseDragged(final MouseEvent e) {
+    vorschau = new Rectangle(x, y, e.getX(), e.getY());   // nur Zustand merken
+    repaint();                                            // neu zeichnen lassen
+}
+
+@Override
+public void mouseReleased(final MouseEvent e) {
+    vorschau = null;                                      // Vorschau verwerfen
+    drawShape(new Rectangle(x, y, e.getX(), e.getY()));   // endgültig ins Bild
+}
+```
+
+`mouseDragged` gehört zum `MouseMotionListener`, nicht zum `MouseListener`. Weil `MouseAdapter` **beide** Interfaces implementiert, kann ein einziges Objekt für beide angemeldet werden:
+
+```java
+MyMouseListener mouseListener = new MyMouseListener();
+addMouseListener(mouseListener);          // pressed, released
+addMouseMotionListener(mouseListener);    // dragged
+```
+
+**3. `paint` zeigt beide Ebenen an:**
+
+```java
+@Override
+public void paint(final Graphics g) {
+    g.drawImage(image, 0, 0, this);       // 1. fertige Zeichnung
+    if (vorschau != null) {               // 2. Vorschau darüber
+        g.setColor(getFarbe());
+        zeichneForm(g, vorschau);
+    }
+}
+```
+
+Bei jedem `repaint()` übermalt Schritt 1 die alte Vorschau, Schritt 2 malt die neue. Darum bleiben keine Geister stehen.
+
+**4. Zeichenlogik nur einmal: `zeichneForm(Graphics g, Rectangle r)`**
+
+Vorschau und endgültige Form sehen gleich aus – nur das **Ziel** ist anders. Deshalb steckt das `switch` über die Formen jetzt in einer eigenen Methode, die den Zeichenstift als Parameter bekommt:
+
+| Aufruf | Stift | Ergebnis |
+|---|---|---|
+| `zeichneForm(backbuffer, r)` in `drawShape` | Stift des Bildes | dauerhaft im Bild |
+| `zeichneForm(g, vorschau)` in `paint` | Stift des Bildschirms | nur sichtbar bis zum nächsten Neuzeichnen |
+
+Das ist wieder Polymorphie: *Links der Typ (`Graphics`), rechts das Objekt* – einmal ein Bild-Stift, einmal ein Bildschirm-Stift. `zeichneForm` weiß nicht und muss nicht wissen, wohin es malt.
+
+**5. Flackern vermeiden: `update` überschreiben**
+
+```java
+@Override
+public void update(final Graphics g) {
+    paint(g);
+}
+```
+
+`repaint()` ruft nicht direkt `paint`, sondern `update` auf. Die geerbte Version von `update` **löscht zuerst das ganze Fenster** mit der Hintergrundfarbe und ruft dann `paint`. Beim Ziehen passiert das viele Male pro Sekunde – das Bild blinkt kurz schwarz auf, es *flackert*. Da unser Bild die ganze Fläche ohnehin überdeckt, ist das Löschen überflüssig, und wir lassen es weg.
+
 ### Ablauf im Überblick
 
 ```
 Menü "Rechteck" → FormenListener.actionPerformed → paintClone.setForm(RECHTECK)
 Maus drücken    → mousePressed  → Startpunkt merken
-Maus loslassen  → mouseReleased → drawShape(...) → ins Bild zeichnen → repaint()
+Maus ziehen     → mouseDragged  → vorschau merken → repaint()
+                                → update() → paint(): Bild + Vorschau anzeigen
+Maus loslassen  → mouseReleased → vorschau = null
+                                → drawShape(...) → zeichneForm ins Bild → repaint()
                                                  → paint() zeigt das Bild an
 ```
 
 ---
 
-## 23. Kleine Stolpersteine in den Beispielen
+## 23. Aufzählungstypen (`enum`) mit Eigenschaften
+
+Im Paint-Klon (Kapitel 22) war ein `enum` nur eine Liste von Namen. Das Projekt `Tag4_01Enums` zeigt, dass ein `enum` **eine vollwertige Klasse** ist: mit Attributen, Konstruktor und Methoden.
+
+Das Projekt besteht aus zwei Klassen:
+
+| Klasse | Aufgabe |
+|---|---|
+| `kalender.Monat` | Der Aufzählungstyp: zwölf Monate, jeder kennt seine Anzahl Tage |
+| `main.Main` | Probiert alles aus, was man mit einem `enum` machen kann |
+
+### Der Aufzählungstyp `Monat`
+
+```java
+public enum Monat {
+
+    JANUAR(31),
+    FEBRUAR(28),   // fest vorgegeben, Schaltjahre werden bewusst nicht berücksichtigt
+    MAERZ(31),
+    ...
+    DEZEMBER(31);              // Semikolon beendet die Liste der Werte
+
+    private final int tage;    // Eigenschaft jedes Monats
+
+    Monat(final int tage) {    // Konstruktor – automatisch private
+        this.tage = tage;
+    }
+
+    public int getTage() {
+        return tage;
+    }
+}
+```
+
+Die wichtigsten Regeln:
+
+| Regel | Erklärung |
+|---|---|
+| Werte stehen **ganz oben** | Erst die Liste der Werte, abgeschlossen mit `;`, danach Attribute, Konstruktor, Methoden. |
+| `JANUAR(31)` ruft den Konstruktor | Das entspricht gedanklich `new Monat(31)`. Jeder Wert wird **genau einmal** beim Laden der Klasse erzeugt. |
+| Der Konstruktor ist immer `private` | Auch ohne Schlüsselwort. Von außen kann niemand `new Monat(...)` schreiben – es bleibt bei zwölf Monaten. |
+| Attribute sind meist `final` | Die Tage eines Monats ändern sich nie. Darum gibt es nur einen Getter, keinen Setter (Kapselung, Kapitel 5). |
+| Keine Umlaute im Namen | `MAERZ` statt `MÄRZ` – Umlaute wären zwar erlaubt, sind aber auf manchen Systemen unpraktisch (vgl. `LOESCHEN` im Paint-Klon). |
+
+**Merksatz:** *Ein `enum` ist eine Klasse, die ihre Objekte selbst und abschließend aufzählt.*
+
+### Eigene Methoden
+
+Ein `enum` darf beliebige Methoden haben. In `Monat` stehen drei Beispiele:
+
+```java
+public int getNummer() {
+    return ordinal() + 1;                        // JANUAR -> 1, DEZEMBER -> 12
+}
+
+public Monat naechster() {
+    Monat[] alle = values();
+    return alle[(ordinal() + 1) % alle.length];  // nach DEZEMBER wieder JANUAR
+}
+
+public int getQuartal() {
+    return ordinal() / 3 + 1;                    // ganzzahlige Division
+}
+```
+
+- `ordinal()` liefert die **Position** in der Liste, beginnend bei **0**. Deshalb `+ 1` für die Monatsnummer.
+- `% alle.length` (Rest der Division, *Modulo*) macht aus 12 wieder 0 – so „springt" der Dezember auf den Januar.
+- `ordinal() / 3` ist eine **ganzzahlige** Division: 0, 1, 2 → 0; 3, 4, 5 → 1 usw.
+
+### Was jedes `enum` geschenkt bekommt
+
+Der Compiler erzeugt für jedes `enum` einige Methoden automatisch:
+
+| Methode | Ergebnis | Beispiel |
+|---|---|---|
+| `values()` | Array mit allen Werten in Deklarationsreihenfolge | `Monat.values()` → `[JANUAR, …, DEZEMBER]` |
+| `valueOf(String)` | Wert zum Namen | `Monat.valueOf("MAI")` → `MAI` |
+| `name()` / `toString()` | Name des Wertes als Text | `Monat.MAI.toString()` → `"MAI"` |
+| `ordinal()` | Position, ab 0 | `Monat.MAI.ordinal()` → `4` |
+| `compareTo(...)` | Vergleich nach Position | `MAERZ.compareTo(JUNI)` → `-3` |
+
+### Alle Werte durchlaufen
+
+```java
+int summe = 0;
+for (Monat m : Monat.values()) {
+    System.out.printf("%2d. %-10s %d Tage, Quartal %d%n",
+            m.getNummer(), m, m.getTage(), m.getQuartal());
+    summe += m.getTage();
+}
+System.out.println("Tage im Jahr: " + summe);   // 365
+```
+
+`values()` liefert ein ganz normales Array (Kapitel 13), daher funktioniert die bekannte for-each-Schleife. Im Format steht `%-10s` für „Text, 10 Zeichen breit, linksbündig" – so stehen die Spalten sauber untereinander.
+
+### Vom Text zum Wert: `valueOf`
+
+```java
+Monat aus = Monat.valueOf("MAI");    // klappt
+
+try {
+    Monat.valueOf("Mai");            // Groß-/Kleinschreibung stimmt nicht!
+} catch (IllegalArgumentException e) {
+    System.out.println("Fehler: " + e.getMessage());
+}
+```
+
+Gibt es keinen Wert mit genau diesem Namen, wirft `valueOf` eine `IllegalArgumentException` (unchecked, Kapitel 11). Bei Benutzereingaben sollte man das also abfangen.
+
+### Vergleichen mit `==`
+
+```java
+if (monat == Monat.FEBRUAR) { ... }
+```
+
+Bei normalen Objekten vergleicht `==` nur, ob es **dasselbe** Objekt ist – für Inhalte nimmt man `equals`. Bei einem `enum` gibt es jeden Wert aber nur **ein einziges Mal**. Deshalb ist `==` hier richtig und sicher.
+
+### `switch`-Ausdruck über ein `enum`
+
+```java
+private static String jahreszeit(final Monat m) {
+    return switch (m) {
+        case DEZEMBER, JANUAR, FEBRUAR -> "Winter";
+        case MAERZ, APRIL, MAI -> "Frühling";
+        case JUNI, JULI, AUGUST -> "Sommer";
+        case SEPTEMBER, OKTOBER, NOVEMBER -> "Herbst";
+    };
+}
+```
+
+- `switch` liefert hier einen **Wert** (*switch-Ausdruck*), der direkt mit `return` zurückgegeben wird. Achtung: Semikolon nach der schließenden Klammer.
+- Mehrere Werte in einem `case` werden mit Komma getrennt.
+- Ein `default` ist **nicht nötig**: Der Compiler weiß, dass es genau zwölf Monate gibt, und prüft, dass alle abgedeckt sind. Fehlt einer, gibt es einen Compilerfehler – ein großer Vorteil gegenüber `int` oder `String`.
+
+### Ausgabe des Programms (Ausschnitt)
+
+```
+FEBRUAR
+28
+2
+MAERZ
+JANUAR
+--------------------------
+ 1. JANUAR     31 Tage, Quartal 1
+ 2. FEBRUAR    28 Tage, Quartal 1
+ ...
+12. DEZEMBER   31 Tage, Quartal 4
+Tage im Jahr: 365
+--------------------------
+MAI hat 31 Tage
+Fehler: No enum constant kalender.Monat.Mai
+--------------------------
+Es ist Februar.
+-3
+--------------------------
+JANUAR: Winter
+...
+```
+
+---
+
+## 24. Kleine Stolpersteine in den Beispielen
 
 Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 
@@ -1473,7 +1719,8 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 | `tag3_06Linie` | Linie wird erst beim Loslassen gezeichnet (keine Vorschau); ungültige Startwerte `-1` werden nicht geprüft. Klassenname `gui.Fenster` wieder doppelt. |
 | `Tag3_07InnerClass` | Auskommentierte Variante `MyKeyListener` zeigt die Alternative zur anonymen Klasse; `dispose()` beendet das Programm nur, wenn kein anderes Fenster offen ist. |
 | `Tag3_05RechteckJagen` | `mouseDragged` ist leer – das Rechteck bewegt sich nur bei *nicht* gedrückter Taste. `paint` hat kein `setColor`/`fillRect`, es wird nur der Rahmen gezeichnet. |
-| `PaintClone` | `Rectangle` transportiert Start- und Endpunkt statt Breite/Höhe – funktioniert, ist aber irreführend (eigene Klasse oder vier Parameter wären klarer). „Loeschen" setzt auf die Hintergrundfarbe des Bildes (schwarz) zurück. Keine Vorschau beim Ziehen. |
+| `PaintClone` | `Rectangle` transportiert Start- und Endpunkt statt Breite/Höhe – funktioniert, ist aber irreführend (eigene Klasse oder vier Parameter wären klarer). „Loeschen" setzt auf die Hintergrundfarbe des Bildes (schwarz) zurück. Bei sehr schnellem Ziehen kann es trotz `update`-Trick leicht flackern (echte Abhilfe: auch die Vorschau erst in ein zweites Bild zeichnen). |
+| `Tag4_01Enums` | Februar hat fest 28 Tage – Schaltjahre fehlen bewusst. `ordinal()` hängt an der Reihenfolge im Quelltext: Wer die Werte umsortiert, ändert `getNummer()` und `getQuartal()`. `toString()` liefert `MAERZ`, nicht „März" – für schöne Ausgaben bräuchte es ein zweites Attribut. |
 | Ordnernamen | Uneinheitlich (`tag1_03Stapel` vs. `Tag1_01First`) – auf case-sensitiven Systemen (Linux) unangenehm. |
 
 ### Übungsideen
@@ -1491,11 +1738,14 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 11. Ergänze `Tag3_01SimpleEvent` um einen `WindowListener`, der beim Schließen `System.exit(0)` aufruft.
 12. Ergänze `PaintClone` um gefüllte Formen (`fillRect`, `fillOval`) – neue Werte im `enum` und neue Menüeinträge.
 13. Füge in `PaintClone` einen Menüpunkt „Alles löschen" hinzu, der das ganze Bild leert.
-14. Zeige in `PaintClone` beim Ziehen eine Vorschau der Form (`mouseDragged`, ohne ins Bild zu zeichnen).
+14. Baue in `PaintClone` einen Freihand-Stift ein: neuer `enum`-Wert `STIFT`, der in `mouseDragged` direkt ins Bild zeichnet (und dann den Startpunkt nachzieht).
+15. Ergänze `Monat` um eine Methode `getTage(int jahr)`, die im Schaltjahr für den Februar 29 liefert (Schaltjahr: durch 4 teilbar, aber nicht durch 100 – außer durch 400).
+16. Gib `Monat` ein zweites Attribut `anzeigename` ("März") und überschreibe `toString()`.
+17. Schreibe ein `enum Wochentag` mit einer Methode `istWochenende()`.
 
 ---
 
-## 24. Glossar
+## 25. Glossar
 
 | Begriff | Bedeutung |
 |---|---|
@@ -1519,6 +1769,8 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 | **Adapter** | Listener-Klasse mit leeren Methoden, von der man erbt (`KeyAdapter`) |
 | **Anonyme Klasse** | Namenlose Klasse, an Ort und Stelle definiert und instanziiert |
 | **Innere Klasse** | Klasse in einer Klasse, sieht auch deren `private`-Elemente |
+| **`mouseDragged`** | Ereignis des `MouseMotionListener`: Maus wird mit gedrückter Taste bewegt |
+| **`update`** | Wird von `repaint()` aufgerufen, löscht standardmäßig das Fenster und ruft `paint` – überschreiben gegen Flackern |
 | **`BufferedImage`** | Bild im Speicher, in das man mit `Graphics` zeichnen kann |
 | **checked / unchecked** | Exceptions mit bzw. ohne Behandlungspflicht |
 | **Rekursion** | Methode ruft sich selbst auf |
@@ -1534,7 +1786,10 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 | **Event** | Ereignisobjekt (`KeyEvent`, `MouseEvent`) mit Details zum Auslöser |
 | **Callback** | Methode, die das Framework statt des eigenen Codes aufruft |
 | **Dynamische Bindung** | Zur Laufzeit wird die Methode des tatsächlichen Objekttyps gewählt |
-| **`enum`** | Aufzählungstyp mit fester Menge benannter Werte (`LINIE`, `OVAL`, …) |
+| **`enum`** | Aufzählungstyp: Klasse mit fester Menge benannter Objekte (`LINIE`, `JANUAR`, …); darf Attribute, Konstruktor und Methoden haben |
+| **`values()` / `valueOf()`** | Alle Werte eines `enum` als Array / Wert zu einem Namen |
+| **`ordinal()`** | Position eines `enum`-Wertes in der Deklaration, beginnend bei 0 |
+| **switch-Ausdruck** | `switch`, das einen Wert liefert (`return switch (...) { case A -> ...; };`) |
 | **`ActionListener`** | Listener für „Aktion ausgelöst" (Menüeintrag, Button) mit der Methode `actionPerformed` |
 | **`MenuBar` / `Menu` / `MenuItem`** | Menüleiste, Menü und Eintrag in AWT |
 | **`static import`** | Import statischer Elemente ohne Klassenname |
