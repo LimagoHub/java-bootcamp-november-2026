@@ -1,20 +1,24 @@
 package gui;
 
 import java.awt.*;
-import java.awt.event.MouseEvent;
-import java.awt.event.MouseListener;
+import java.awt.event.*;
 import java.awt.image.BufferedImage;
 
-public class Fenster extends Frame implements MouseListener {
+public class Fenster extends Frame  {
 
     private static final int SIZE = 1000;
-    private int x1,y1,x2,y2;
+
 
     private BufferedImage image = new BufferedImage(SIZE,SIZE,BufferedImage.TYPE_INT_RGB);
 
     public Fenster() {
-        addMouseListener(this);
-        x1 = x2 = y1 = y2 = -1;
+        addMouseListener(new MyMouseListener());
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(final WindowEvent e) {
+               dispose();
+            }
+        });
         setSize(SIZE,SIZE);
         setResizable(false);
         setBackground(Color.BLACK);
@@ -31,36 +35,32 @@ public class Fenster extends Frame implements MouseListener {
         new Fenster();
     }
 
-    @Override
-    public void mouseClicked(final MouseEvent e) {
 
-    }
 
-    @Override
-    public void mousePressed(final MouseEvent e) {
-        x1 = e.getX();
-        y1 = e.getY();
-    }
+    private class MyMouseListener extends MouseAdapter {
 
-    @Override
-    public void mouseReleased(final MouseEvent e) {
-        Graphics schattenfenster = null;
-        try {
-            schattenfenster = image.getGraphics();
-            schattenfenster.drawLine(x1,y1, e.getX(),e.getY());
-        } finally {
-            if (schattenfenster != null) schattenfenster.dispose();
+        private int x,y;
+        
+        @Override
+        public void mousePressed(final MouseEvent e) {
+            x = e.getX();
+            y = e.getY();
         }
-        repaint();
+
+        @Override
+        public void mouseReleased(final MouseEvent e) {
+            Graphics schattenfenster = null;
+            try {
+                schattenfenster = image.getGraphics();
+                schattenfenster.drawLine(x,y, e.getX(),e.getY());
+            } finally {
+                if (schattenfenster != null) schattenfenster.dispose();
+            }
+            repaint();
+        }
+
     }
 
-    @Override
-    public void mouseEntered(final MouseEvent e) {
 
-    }
 
-    @Override
-    public void mouseExited(final MouseEvent e) {
-
-    }
 }
