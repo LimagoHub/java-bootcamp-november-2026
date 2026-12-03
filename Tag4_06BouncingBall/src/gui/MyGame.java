@@ -30,8 +30,12 @@ public class MyGame extends Frame {
         // Die Position ist von aussen abfragbar
         if(ball.getX() <= 0 || ball.getX() + ball.getBreite() >= SIZE)
             ball.xRichtungUmkehren();
-        if(ball.getY() <= 0 || ball.getY() + ball.getHoehe() >= SIZE)
+        if(ball.getY() <= 0 )
             ball.yRichtungUmkehren();
+
+        if(ball.getY() > SIZE) {
+            gameover = true;
+        }
     }
     private void renderScender() {
         Graphics g = null;
@@ -39,7 +43,9 @@ public class MyGame extends Frame {
             g = getBufferStrategy().getDrawGraphics();
             g.clearRect(0, 0, getWidth(), getHeight());
             ball.draw(g);   // der Ball zeichnet sich selbst
-
+            if(gameover){
+                g.drawString("Game over", 100,100);
+            }
         } finally {
             if (g != null) {
                 g.dispose();
