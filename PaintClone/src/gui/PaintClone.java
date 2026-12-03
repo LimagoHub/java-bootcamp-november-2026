@@ -1,10 +1,7 @@
 package gui;
 
 import java.awt.*;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
+import java.awt.event.*;
 import java.awt.image.BufferedImage;
 
 import static gui.PaintClone.Form.*;
@@ -23,6 +20,8 @@ public class PaintClone extends Frame {
     // null = es wird gerade nichts gezogen, also auch keine Vorschau anzeigen.
     // Die Vorschau landet NIE im Bild, sondern wird in paint() nur darübergemalt.
     private Rectangle vorschau = null;
+
+
 
     public PaintClone() {
         addWindowListener(new WindowAdapter() {
@@ -116,6 +115,8 @@ public class PaintClone extends Frame {
         }
         repaint();
     }
+
+
 
     private class MyMouseListener extends MouseAdapter {
 

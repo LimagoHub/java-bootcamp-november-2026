@@ -17,12 +17,13 @@ public class MyMenuBar extends MenuBar {
         menu = new Menu("Datei");
 
         item = new MenuItem("beenden");
-        item.addActionListener(new ActionListener() {
+       /* item.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(final ActionEvent e) {
                 paintClone.dispose();
             }
-        });
+        });*/
+        item.addActionListener(e->paintClone.dispose());
 
 
         menu.add(item);
@@ -36,7 +37,8 @@ public class MyMenuBar extends MenuBar {
         menu.add(item);
 
         item = new MenuItem("Rechteck");
-        item.addActionListener(new FormenListener(RECHTECK));
+        //item.addActionListener(new FormenListener(RECHTECK));
+        item.addActionListener(e->paintClone.setForm(LINIE));
         menu.add(item);
 
         item = new MenuItem("Oval");
