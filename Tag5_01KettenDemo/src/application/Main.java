@@ -1,21 +1,10 @@
 package application;
 
-import java.util.Optional;
+import client.ListenClient;
 
 public class Main {
 
     public static void main(String[] args) {
-
-        Optional<String> op;
-        if(getString() == null)
-            op = Optional.empty();
-        else
-            op =Optional.of(getString());
-
+        new ListenClient().run();
     }
-
-    private static String getString() {
-        return null;
-    }
-
 }
