@@ -27,7 +27,29 @@ public class ListeImpl implements Liste{
 
     @Override
     public boolean remove() {
-        return false;
+        if(isEmpty()) return  false;
+
+        if(isBol() && isEol() ){
+            start = akt = null;
+            return true;
+        }
+
+        if(isBol()) {
+            moveNext();
+            start = akt;
+            start.vor = null;
+            return true;
+        }
+        if(isEol()) {
+            movePrevious();
+            akt.nach = null;
+            return true;
+        }
+        akt.vor.nach = akt.nach;
+        akt.nach.vor = akt.vor;
+        moveNext();
+
+        return true;
     }
 
     @Override
