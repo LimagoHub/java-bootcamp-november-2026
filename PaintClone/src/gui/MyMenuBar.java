@@ -38,7 +38,7 @@ public class MyMenuBar extends MenuBar {
 
         item = new MenuItem("Rechteck");
         //item.addActionListener(new FormenListener(RECHTECK));
-        item.addActionListener(e->paintClone.setForm(LINIE));
+        item.addActionListener(e -> paintClone.setForm(RECHTECK));
         menu.add(item);
 
         item = new MenuItem("Oval");

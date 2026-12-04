@@ -9,15 +9,17 @@ import java.util.Optional;
 public interface Liste {
 
     /**
+     * Haengt value hinten an die Liste an. Danach steht der Cursor auf dem neuen Element.
      *
-     * @param value
+     * @param value  das neue Objekt
      */
     void append(Object value);
 
     /**
-     * LOescht das Element an der aktuellen Oositio
+     * Loescht das Element an der aktuellen Position. Danach steht der Cursor auf dem
+     * Nachfolger (bzw. auf dem neuen letzten Element, wenn das letzte geloescht wurde).
      *
-     * @return true, wenn der datensatz erfolgreich geloescht wurde, false bei leerer Liste
+     * @return true, wenn der Datensatz erfolgreich geloescht wurde, false bei leerer Liste
      */
     boolean remove();
 
@@ -29,6 +31,11 @@ public interface Liste {
      * @return erfolg oder misserfolg
      */
     boolean update(Object value);
+
+    default void clean(){
+        while(remove());
+
+    }
 
     boolean movePrevious() ;
 
@@ -59,8 +66,8 @@ public interface Liste {
 
     /**
      *
-     * @return true, wenn die liste entweder leer ist oder der Cursor auf dem
-     * ersten satz steht
+     * @return true, wenn die Liste entweder leer ist oder der Cursor auf dem
+     * letzten Satz steht
      */
     boolean isEol();
 }

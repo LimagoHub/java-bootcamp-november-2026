@@ -23,8 +23,13 @@ public class Stapel<HERBERT> {
     public void push(HERBERT value) throws StapelException{
 
         try {
-            values[index++] = value;
-        } catch (Exception e) {
+            // Erst schreiben, DANN erhoehen: Schlaegt das Schreiben fehl,
+            // bleibt index unveraendert und der Stapel in einem gueltigen Zustand.
+            // (Bei values[index++] = value wuerde index schon VOR der
+            // Bereichspruefung erhoeht.)
+            values[index] = value;
+            index++;
+        } catch (ArrayIndexOutOfBoundsException e) {
             throw new StapelException("Overflow",e);
         }
     }

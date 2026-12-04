@@ -20,6 +20,7 @@ public class Main {
     }
 
     private boolean isPrime(int possiblePrime ) {
+        if (possiblePrime < 2) return false;   // 0, 1 und negative Zahlen sind keine Primzahlen
         for(int i = 2; i<=possiblePrime/2 ; i++) {
             if(possiblePrime % i == 0) return false;
         }

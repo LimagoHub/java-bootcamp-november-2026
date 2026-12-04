@@ -211,3 +211,6 @@ nbdist/
 .ionide
 
 # End of https://www.toptal.com/developers/gitignore/api/java,intellij+all,eclipse,visualstudiocode,netbeans
+
+# Absturzprotokolle von Git Bash
+*.stackdump

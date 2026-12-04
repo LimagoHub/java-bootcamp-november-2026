@@ -2,6 +2,8 @@
 
 Dieses Skript erklärt systematisch alle Java-Konzepte, die in den Beispielprojekten dieses Repositories vorkommen. Jedes Kapitel enthält die Idee, ein kleines Beispiel und einen Verweis auf die Stelle im Projekt, wo du das Konzept im Original findest.
 
+> **Word-Fassung:** Dasselbe Skript liegt als [`Skript_Java-Bootcamp.docx`](Skript_Java-Bootcamp.docx) im Repository – zum Ausdrucken und für eigene Kommentare und Notizen.
+
 ## Inhaltsverzeichnis
 
 1. [Projektüberblick](#1-projektüberblick)
@@ -29,8 +31,10 @@ Dieses Skript erklärt systematisch alle Java-Konzepte, die in den Beispielproje
 23. [Lambdas und Methodenreferenzen](#23-lambdas-und-methodenreferenzen)
 24. [Streams – ein erster Einblick](#24-streams--ein-erster-einblick)
 25. [Eine einfache Gameloop: `Tag4_06BouncingBall`](#25-eine-einfache-gameloop-tag4_06bouncingball)
-26. [Kleine Stolpersteine in den Beispielen](#26-kleine-stolpersteine-in-den-beispielen)
-27. [Glossar](#27-glossar)
+26. [Projekt: Eine verkettete Liste (`Tag5_01KettenDemo`)](#26-projekt-eine-verkettete-liste-tag5_01kettendemo)
+27. [Knifflige Stellen vertieft](#27-knifflige-stellen-vertieft)
+28. [Kleine Stolpersteine in den Beispielen](#28-kleine-stolpersteine-in-den-beispielen)
+29. [Glossar](#29-glossar)
 
 ---
 
@@ -61,6 +65,7 @@ Das Repository enthält mehrere kleine IntelliJ-IDEA-Projekte. Jedes Projekt zei
 | `Tag4_04Lamda` | Lambdas | Lambda-Syntax, `Supplier`, eingefangene Variablen (*effektiv final*) |
 | `Tag4_05Streams` | Streams (erster Einblick) | `List.of`, `var`, `stream()`, `peek`, `toList`, Faulheit (*lazy*) |
 | `Tag4_06BouncingBall` | Ball prallt im Fenster ab | Gameloop, `BufferStrategy`, abstrakte Klasse `Item`, `protected`, Vererbung |
+| `Tag5_01KettenDemo` | Selbst gebaute doppelt verkettete Liste mit Konsolenmenü | Referenzen, Punkt als Dereferenzierungsoperator, `null`-Wächter, private innere Klasse, `default`-Methoden, `Optional`, `Scanner`, Textblock |
 | `Uebung` | Rätsel zur Initialisierung | `static`-Block, Konstruktorreihenfolge, dynamische Bindung |
 
 Sie lassen sich einzeln in IntelliJ IDEA öffnen (Ordner jeweils als Projekt öffnen) oder per Kommandozeile kompilieren:
@@ -71,7 +76,7 @@ javac -d out src/office/*.java src/main/*.java
 java -cp out main.Main
 ```
 
-Die Namen der Ordner folgen dem Muster `Tag<Kurstag>_<Nummer><Thema>`. Das Skript wächst mit dem Kurs: Tag 1–2 behandeln die Sprachgrundlagen, ab Tag 3 kommen ereignisgesteuerte Programme dazu, Tag 4 vertieft Sprachmittel wie `enum`, führt Lambdas und Streams ein und endet mit einer ersten Gameloop.
+Die Namen der Ordner folgen dem Muster `Tag<Kurstag>_<Nummer><Thema>`. Der Kurs ist abgeschlossen; das Skript bildet den Endstand ab. Tag 1–2 behandeln die Sprachgrundlagen, ab Tag 3 kommen ereignisgesteuerte Programme dazu, Tag 4 vertieft Sprachmittel wie `enum`, führt Lambdas und Streams ein und endet mit einer ersten Gameloop. Tag 5 baut eine verkettete Liste und schaut dabei genau hin, was Referenzen sind. Kapitel 27 vertieft zum Schluss die kniffligsten Stellen des Kurses.
 
 ---
 
@@ -775,8 +780,9 @@ try (BufferedWriter w = Files.newBufferedWriter(pfad)) {
 
 ```java
 try {
-    values[index++] = value;
-} catch (Exception e) {
+    values[index] = value;
+    index++;
+} catch (ArrayIndexOutOfBoundsException e) {
     throw new StapelException("Overflow", e);   // low-level → fachlich
 }
 ```
@@ -787,7 +793,7 @@ Die technische `ArrayIndexOutOfBoundsException` wird in die fachlich aussagekrä
 
 ### Exceptions und Zustand
 
-Beachte in `push`: `values[index++] = value` erhöht `index` auch dann, wenn das Schreiben fehlschlägt (Postfix-Inkrement wird zuerst ausgewertet). Ein robuster Stapel würde vorher `isFull()` prüfen – dieser Check steht im Beispiel auskommentiert.
+In der ersten Fassung von `push` stand `values[index++] = value`. Das erhöht `index` auch dann, wenn das Schreiben fehlschlägt – der Stapel meldet „Overflow" und ist danach kaputt. Inzwischen ist das korrigiert: erst schreiben, dann `index++`. Die genaue Erklärung (Auswertungsreihenfolge) steht in Kapitel 27.5.
 
 ---
 
@@ -1907,7 +1913,8 @@ Bisher waren alle Programme **ereignisgesteuert**: Sie haben gewartet, bis der B
 private void gameloop() {
     while (!gameover) {
         calculateScene();   // 1. Rechnen: Wo ist alles jetzt?
-        renderScender();    // 2. Zeichnen: Zeig es an.
+        renderScene();      // 2. Zeichnen: Zeig es an.
+        pause();            // 3. kurz warten (siehe unten)
     }
     System.out.println("und Tschuess ....");
 }
@@ -1972,10 +1979,11 @@ public class Ball extends Item {
 ```java
 private void calculateScene() {
     ball.bewegen();
-    if (ball.getX() <= 0 || ball.getX() + ball.getBreite() >= SIZE)
+    Insets rand = getInsets();                // Rahmen und Titelleiste des Fensters
+    if (ball.getX() <= rand.left || ball.getX() + ball.getBreite() >= SIZE - rand.right)
         ball.xRichtungUmkehren();             // linke oder rechte Wand
-    if (ball.getY() <= 0)
-        ball.yRichtungUmkehren();             // Decke
+    if (ball.getY() <= rand.top)
+        ball.yRichtungUmkehren();             // Decke (unter der Titelleiste!)
     if (ball.getY() > SIZE) {
         gameover = true;                      // unten raus
     }
@@ -1983,6 +1991,8 @@ private void calculateScene() {
 ```
 
 Der Ball weiß nichts vom Fenster. Das Spiel fragt seine Position ab und entscheidet, was passiert. Rechts muss man die Breite des Balls mitrechnen, denn `getX()` ist die **linke** obere Ecke.
+
+`getInsets()` liefert die Ränder, die das Betriebssystem vom Fenster belegt – vor allem die Titelleiste oben (ca. 30 Pixel). Die Koordinate `y = 0` liegt **unter** der Titelleiste. Ohne diese Korrektur prallt der Ball erst ab, wenn er schon halb hinter der Titelleiste verschwunden ist.
 
 ### Schritt 2: Zeichnen mit `BufferStrategy`
 
@@ -1993,13 +2003,14 @@ createBufferStrategy(2);   // im Konstruktor, NACH setVisible(true)
 ```
 
 ```java
-private void renderScender() {
+private void renderScene() {
     Graphics g = null;
     try {
         g = getBufferStrategy().getDrawGraphics();   // Stift für den unsichtbaren Puffer
         g.clearRect(0, 0, getWidth(), getHeight());  // alten Frame löschen
         ball.draw(g);                                // der Ball zeichnet sich selbst
         if (gameover) {
+            g.setColor(Color.BLACK);                 // sonst in der zuletzt gesetzten Farbe (rot)
             g.drawString("Game over", 100, 100);
         }
     } finally {
@@ -2026,23 +2037,397 @@ public static void main(String[] args) {
 
 Der Konstruktor baut Fenster und Ball, `gameloop()` läuft dann im `main`-Thread, bis `gameover` wahr ist.
 
-### Warum „primitiv"?
-
-Die Schleife läuft **so schnell, wie der Rechner kann**. Auf einem schnellen Rechner fliegt der Ball schneller als auf einem langsamen, und der Prozessor ist dauerhaft ausgelastet. Die einfachste Abhilfe ist eine kurze Pause pro Durchlauf:
+Damit sich das Fenster schließen lässt, meldet der Konstruktor einen `WindowAdapter` an (Kapitel 19):
 
 ```java
-try {
-    Thread.sleep(16);   // ca. 60 Bilder pro Sekunde
-} catch (InterruptedException e) {
-    gameover = true;
+addWindowListener(new WindowAdapter() {
+    @Override
+    public void windowClosing(final WindowEvent e) {
+        System.exit(0);
+    }
+});
+```
+
+Hier reicht `dispose()` nicht: Die Gameloop läuft im `main`-Thread weiter und würde danach in ein nicht mehr vorhandenes Fenster zeichnen. `System.exit(0)` beendet das ganze Programm.
+
+### Warum „primitiv"?
+
+Ohne Pause liefe die Schleife **so schnell, wie der Rechner kann**: Auf einem schnellen Rechner flöge der Ball schneller als auf einem langsamen, und ein Prozessorkern wäre dauerhaft ausgelastet. Deshalb wartet die Schleife nach jedem Bild kurz:
+
+```java
+private void pause() {
+    try {
+        Thread.sleep(PAUSE_MS);   // PAUSE_MS = 16 → ca. 60 Bilder pro Sekunde
+    } catch (InterruptedException e) {
+        gameover = true;
+    }
 }
 ```
 
-Echte Spiele messen zusätzlich die vergangene Zeit und bewegen die Objekte abhängig davon – das ist aber ein Thema für später.
+`Thread.sleep` kann eine *checked* `InterruptedException` werfen (Kapitel 11) – deshalb das `try`/`catch`.
+
+„Primitiv" bleibt die Schleife trotzdem: Die 16 ms Pause kommen **zusätzlich** zur Rechen- und Zeichenzeit. Echte Spiele messen die vergangene Zeit (`System.nanoTime()`) und bewegen die Objekte abhängig davon – dann läuft das Spiel überall gleich schnell.
 
 ---
 
-## 26. Kleine Stolpersteine in den Beispielen
+## 26. Projekt: Eine verkettete Liste (`Tag5_01KettenDemo`)
+
+> Projekt: `Tag5_01KettenDemo` – eine selbst gebaute, doppelt verkettete Liste mit Cursor, bedient über ein Konsolenmenü. Pakete: `collection` (Interface `Liste`, Klasse `ListeImpl`), `client` (`ListenClient`), `application` (`Main`), `de.gothaer.tiere` (`Schwein`).
+
+Bisher haben wir Listen und Mengen aus der Java-Bibliothek benutzt (`TreeSet`, `HashSet`, `List.of`). Hier bauen wir eine Liste **selbst** – und lernen dabei, was Referenzen wirklich sind.
+
+### Die Idee: Kettenglieder statt Array
+
+Der `Stapel` (Kapitel 13) speichert seine Elemente in einem Array: feste Größe, Elemente liegen nebeneinander. Eine *verkettete Liste* besteht dagegen aus einzelnen Objekten, den **Kettengliedern**. Jedes Glied trägt einen Wert und kennt seinen Vorgänger und seinen Nachfolger:
+
+```java
+private class Kettenglied {
+    Kettenglied vor;    // Referenz auf das vorige Glied (oder null)
+    Kettenglied nach;   // Referenz auf das nächste Glied (oder null)
+    Object data;        // der eigentliche Wert
+}
+```
+
+Die Liste selbst merkt sich nur zwei Referenzen:
+
+```java
+private Kettenglied start;   // das erste Glied
+private Kettenglied akt;     // der Cursor: das "aktuelle" Glied
+```
+
+Eine Liste mit drei Schweinen sieht im Speicher so aus:
+
+```
+ start             akt
+   │                 │
+   ▼                 ▼
+┌───────────┐    ┌───────────┐    ┌───────────┐
+│ vor: null │◄───┤ vor       │◄───┤ vor       │
+│ data: A   │    │ data: B   │    │ data: C   │
+│ nach      ├───►│ nach      ├───►│ nach: null│
+└───────────┘    └───────────┘    └───────────┘
+```
+
+Vorteile gegenüber dem Array: Die Liste kann beliebig wachsen, und Einfügen/Löschen in der Mitte verschiebt keine anderen Elemente – es werden nur ein paar Referenzen umgehängt. Nachteil: Um zum zehnten Element zu kommen, muss man sich zehnmal weiterhangeln.
+
+### Der Punkt als Dereferenzierungsoperator
+
+Der Code von `ListeImpl` besteht fast nur aus Zeilen wie dieser:
+
+```java
+akt.vor.nach = akt.nach;
+```
+
+Um sie zu verstehen, muss man genau wissen, was der **Punkt** tut.
+
+**1. Eine Variable enthält nicht das Objekt, sondern eine Referenz.** `akt` ist kein Kettenglied, sondern ein Zettel, auf dem steht, *wo* ein Kettenglied liegt (Kapitel 18: Referenz). Das Objekt selbst liegt irgendwo im Speicher (im *Heap*).
+
+**2. Der Punkt heißt: „Folge der Referenz und nimm dort …".** `akt.data` bedeutet: *Gehe zu dem Objekt, auf das `akt` zeigt, und lies dort das Feld `data`.* Dieses „der Referenz folgen" heißt **Dereferenzieren**. In C schreibt man dafür `(*akt).data` oder `akt->data`; Java kennt nur den Punkt und versteckt das `*` – gemeint ist dasselbe.
+
+**3. Ketten werden von links nach rechts gelesen.** Jeder Punkt ist ein weiterer Sprung:
+
+```
+akt.vor.nach
+│   │   └─ 3. ... und dort das Feld nach
+│   └───── 2. dort das Feld vor lesen → wieder eine Referenz, der wir folgen ...
+└───────── 1. der Referenz akt folgen → Glied B
+```
+
+`akt.vor.nach` ist also „das `nach`-Feld **des Vorgängers** des aktuellen Glieds" – geklammert `(akt.vor).nach`.
+
+**4. Links vom `=` wird nur der letzte Teil geschrieben.** Bei einer Zuweisung werden alle Punkte *vor* dem letzten Namen nur zum **Hinlaufen** benutzt (gelesen), geschrieben wird ausschließlich das Feld ganz rechts:
+
+```java
+akt.vor.nach = akt.nach;
+// links:  zu B laufen, weiter zu A laufen → in A das Feld nach überschreiben
+// rechts: zu B laufen, dort nach lesen    → Referenz auf C
+// Ergebnis: A.nach zeigt jetzt auf C – B wird übersprungen
+```
+
+**5. Mit Punkt oder ohne Punkt – der entscheidende Unterschied.**
+
+| Anweisung | Was ändert sich? | Wer merkt es? |
+|---|---|---|
+| `akt = akt.nach;` | Nur der Zettel `akt` zeigt auf ein anderes Glied. Kein Objekt wird verändert. | niemand außer dem, der `akt` liest |
+| `akt.nach = neu;` | Das **Objekt**, auf das `akt` zeigt, bekommt einen neuen Nachfolger. | **alle**, die eine Referenz auf dieses Objekt haben |
+
+> **Merksatz:** Ohne Punkt links vom `=` biegst du deinen eigenen Zeiger um. Mit Punkt links vom `=` veränderst du das Objekt, auf das er zeigt.
+
+`moveNext()` (`akt = akt.nach`) verschiebt nur den Cursor, die Liste bleibt unverändert. `remove()` dagegen ändert mit `akt.vor.nach = ...` die Glieder selbst – die Kette ist danach anders.
+
+**6. Jeder Punkt ist eine mögliche `NullPointerException`.** Steht links vom Punkt `null`, gibt es nichts, dem man folgen könnte. Deshalb prüft `ListeImpl` vor jedem Zugriff, ob die Referenz existiert:
+
+| Methode | Zugriff | Was garantiert, dass links vom Punkt nicht `null` steht? |
+|---|---|---|
+| `get()`, `update()` | `akt.data` | vorher `if (isEmpty()) return ...;` |
+| `moveNext()` | `akt.nach` | `isEol()` ist `true` auch bei leerer Liste |
+| `remove()`, Mitte | `akt.vor.nach`, `akt.nach.vor` | Fälle „erstes" und „letztes" Glied sind schon abgehandelt – also gibt es Vorgänger **und** Nachfolger |
+| `isEol()` | `akt.nach` | `isEmpty() \|\| ...` – siehe Kurzschluss unten |
+
+Besonders elegant ist `isEol()`:
+
+```java
+return isEmpty() || akt.nach == null;
+```
+
+`||` wertet **kurzschlüssig** aus: Ist die Liste leer, steht das Ergebnis schon fest (`true`), und der rechte Teil mit dem gefährlichen Punkt wird gar nicht mehr ausgeführt. Vertauscht man die beiden Seiten, stürzt `isEol()` bei leerer Liste ab.
+
+`isBol()` braucht keinen Schutz, weil es gar nicht dereferenziert:
+
+```java
+return start == akt;   // vergleicht nur die Zettel, nicht die Objekte – geht auch mit null
+```
+
+**7. Der Punkt bei Methoden und Klassen.** Auch ein Methodenaufruf liefert oft eine Referenz, der der nächste Punkt folgt:
+
+```java
+liste.get().ifPresentOrElse(...);
+// liste → Objekt ListeImpl → get() liefert ein Optional → dessen Methode ifPresentOrElse
+```
+
+Bei `System.out.println(...)` sind es zwei verschiedene Punkte: `System.out` greift auf ein **statisches** Feld der *Klasse* `System` zu (keine Dereferenzierung, die Klasse ist ja kein Objekt); `out` ist dann eine Referenz auf ein `PrintStream`-Objekt, und `.println` folgt ihr. Ebenso ist der Punkt in Paketnamen (`de.gothaer.tiere`) nur ein Trennzeichen.
+
+### Die Operationen Schritt für Schritt
+
+**Anhängen (`append`):**
+
+```java
+Kettenglied neu = new Kettenglied(value);
+if (isEmpty()) {
+    start = neu;              // erstes Glied überhaupt
+} else {
+    moveLast();               // Cursor ans Ende laufen lassen
+    akt.nach = neu;           // altes letztes Glied zeigt nach vorn auf neu
+    neu.vor = akt;            // neu zeigt zurück auf das alte letzte Glied
+}
+akt = neu;                    // Cursor auf das neue Glied
+```
+
+Bei einer doppelt verketteten Liste muss man **immer beide Richtungen** verbinden – vergisst man eine, kommt man vorwärts an, aber nicht mehr zurück.
+
+**Löschen in der Mitte (`remove`):**
+
+```java
+akt.vor.nach = akt.nach;   // Vorgänger überspringt B nach vorn
+akt.nach.vor = akt.vor;    // Nachfolger überspringt B nach hinten
+moveNext();                // Cursor auf den Nachfolger
+```
+
+```
+vorher:  A ⇄ B ⇄ C          nachher:  A ⇄ C        B zeigt noch auf A und C,
+                   akt=B                   akt=C   aber niemand zeigt mehr auf B
+```
+
+Dass `moveNext()` nach dem Ausketten noch funktioniert, liegt daran, dass `B.nach` weiterhin auf C zeigt – geändert wurden nur A und C. Auf B selbst zeigt danach keine Referenz mehr; der Garbage Collector räumt es weg (Kapitel 18). Ein `delete` wie in C gibt es in Java nicht.
+
+**Die Sonderfälle** – nur ein Glied, erstes Glied, letztes Glied – stehen in `remove()` **vor** dem allgemeinen Fall. Sie sind genau die Fälle, in denen `akt.vor` oder `akt.nach` `null` wäre.
+
+### Mehrfachzuweisung
+
+```java
+start = akt = null;
+```
+
+Die Zuweisung wird **von rechts nach links** ausgewertet: Erst `akt = null`, und das Ergebnis dieses Ausdrucks (`null`) wird dann `start` zugewiesen. Beide Referenzen sind danach `null` – die Liste ist leer.
+
+### Das Interface `Liste` und `default`-Methoden
+
+`Liste` beschreibt eine Liste mit **Cursor**: Man arbeitet immer mit dem aktuellen Element (`get`, `update`, `remove`) und bewegt den Cursor (`moveNext`, `movePrevious`, `moveFirst`, `moveLast`). `isBol()`/`isEol()` (*begin/end of list*) melden, ob der Cursor am Anfang bzw. Ende steht.
+
+`moveFirst` und `moveLast` lassen sich allein aus `movePrevious`/`moveNext` bauen – deshalb stehen sie als `default`-Methoden (Kapitel 8) schon im Interface:
+
+```java
+default boolean moveLast() {
+    if (isEmpty()) return false;
+    while (moveNext());       // leerer Schleifenrumpf: laufen, solange es geht
+    return true;
+}
+```
+
+Das Semikolon hinter `while (...)` ist hier Absicht: Die ganze Arbeit steckt in der Bedingung `moveNext()`, die den Cursor bewegt und `false` liefert, sobald es nicht mehr weitergeht.
+
+`ListeImpl` **überschreibt** `moveFirst`, weil sie mit `start` eine Abkürzung kennt: `akt = start;` statt durch die ganze Liste zu laufen. `moveLast` wird nicht überschrieben – es gibt keine Referenz aufs Ende, also läuft auch `append` jedes Mal einmal durch die ganze Liste (siehe Übungsideen).
+
+### Rückgabewerte statt Exceptions, `Optional` statt `null`
+
+Der `Stapel` meldet Fehler mit Exceptions (Kapitel 11). `Liste` wählt einen anderen Weg: Die Methoden liefern `boolean` („hat es geklappt?"). Beides ist legitim; Exceptions eignen sich für echte Ausnahmen, Rückgabewerte für erwartbare Situationen wie „Liste ist leer".
+
+`get()` liefert ein `Optional<Object>` – eine Schachtel, die entweder einen Wert enthält oder leer ist. So kann der Aufrufer nicht vergessen, den Fall „kein Element" zu behandeln:
+
+```java
+liste.get().ifPresentOrElse(
+        System.out::println,                              // Wert da
+        () -> System.out.println("Kein Schwein vorhanden")); // leer
+```
+
+### Der Client: `ListenClient`
+
+Der Client benutzt nur das Interface (`private final Liste liste = new ListeImpl();` – *programmieren gegen Schnittstellen*, Kapitel 8) und kennt keine Kettenglieder. Neu sind darin:
+
+- **`Scanner`** liest Eingaben von der Tastatur (`scanner.nextLine()`).
+- **Textblock** `"""..."""` für das mehrzeilige Menü – Zeilenumbrüche werden übernommen, kein `\n` und kein `+` nötig.
+- **`printf`** mit Platzhaltern: `%s` für einen Wert, `%n` für den Zeilenumbruch.
+- **`Integer.parseInt`** wirft bei Unsinn eine `NumberFormatException`; der Client macht daraus `-1` („Ungültige Auswahl").
+- `do { ... } while (auswahl != 0);` – die Schleife läuft mindestens einmal, damit das Menü überhaupt erscheint.
+
+### Kapselung der inneren Klasse
+
+`Kettenglied` ist eine `private` innere Klasse (Kapitel 19). Niemand außerhalb von `ListeImpl` kann sie sehen. Deshalb darf man hier ausnahmsweise auf Getter und Setter verzichten und direkt `akt.nach` schreiben – die Kapselung (Kapitel 5) findet eine Ebene höher statt: Die *Liste* gibt ihre Glieder nie nach außen, sondern nur die Daten.
+
+> **Tipp für Fortgeschrittene:** Eine nicht-statische innere Klasse trägt in jedem Objekt eine versteckte Referenz auf das äußere Objekt (`ListeImpl.this`). `Kettenglied` braucht diese nicht – `private static class Kettenglied` wäre etwas schlanker. Bei `MyMenuBar.FormenListener` im Paint-Klon wird die versteckte Referenz dagegen gebraucht: Darüber erreicht der Listener `paintClone`.
+
+---
+
+## 27. Knifflige Stellen vertieft
+
+Dieses Kapitel greift Stellen auf, an denen im Kurs die meisten Fragen kamen, und erklärt sie gründlicher.
+
+### 27.1 Referenz und Objekt: Was wird eigentlich kopiert?
+
+```java
+Schwein a = new Schwein("Babe");
+Schwein b = a;            // KEIN neues Schwein! Nur der Zettel wird kopiert.
+b.fuettern();
+System.out.println(a.getGewicht());   // 11 – a und b zeigen auf dasselbe Tier
+```
+
+`new` erzeugt ein Objekt. Eine Zuweisung `b = a` kopiert nur die Referenz. Es gibt danach ein Schwein und zwei Zettel.
+
+Dasselbe passiert beim **Methodenaufruf**. Java übergibt immer eine *Kopie* des Wertes (*call by value*) – bei Objekten ist dieser Wert die Referenz:
+
+```java
+void maesten(Schwein s) {
+    s.fuettern();              // wirkt: s zeigt auf DASSELBE Schwein wie der Aufrufer
+    s = new Schwein("Rudi");   // wirkt NICHT nach außen: nur die lokale Kopie des Zettels
+}
+```
+
+Das ist wieder der Merksatz aus Kapitel 26: Mit Punkt wird das gemeinsame Objekt verändert, ohne Punkt nur die eigene Variable.
+
+### 27.2 `==` oder `equals`?
+
+| | vergleicht | Beispiel |
+|---|---|---|
+| `==` | die **Referenzen**: Ist es *dasselbe* Objekt? | `isBol()`: `start == akt` |
+| `equals` | den **Inhalt**: Sind die Objekte *gleich*? | zwei Schweine „Piggy", 10 kg |
+
+```java
+String s1 = new String("Hallo");
+String s2 = new String("Hallo");
+s1 == s2        // false – zwei Objekte
+s1.equals(s2)   // true  – gleicher Inhalt
+```
+
+Ausnahmen, bei denen `==` richtig ist: primitive Typen (`int`, `double`, …), `null`-Prüfungen und `enum`-Werte (Kapitel 22), weil es jeden davon nur einmal gibt.
+
+Ohne Überschreiben erbt eine Klasse `equals` von `Object` – und das macht nichts anderes als `==`. Deshalb muss `Schwein` `equals` selbst überschreiben, wenn zwei Schweine mit gleichem Namen und Gewicht als „gleich" gelten sollen.
+
+### 27.3 `equals` und `hashCode` gehören zusammen
+
+Ein `HashSet` (Kapitel 23) sucht ein Element in zwei Schritten:
+
+1. Mit `hashCode()` wird ausgerechnet, in welcher **Schublade** das Objekt liegen müsste.
+2. Nur in dieser Schublade wird mit `equals()` verglichen.
+
+Daraus folgt der **Vertrag**: *Wenn `a.equals(b)`, dann muss `a.hashCode() == b.hashCode()` sein.* Wer nur `equals` überschreibt, landet mit zwei „gleichen" Schweinen in verschiedenen Schubladen – das `HashSet` nimmt beide auf. Deshalb erzeugt IntelliJ (*Generate → equals() and hashCode()*) immer beide zusammen, und ein `record` (Kapitel 1, `Tag4_02Records`) bringt beide automatisch mit.
+
+### 27.4 Vorsicht: Objekte im `HashSet` nachträglich ändern
+
+In `Tag4_03Collcections` werden die Schweine gefüttert, **während** sie im `HashSet` liegen:
+
+```java
+pigs.forEach(s -> s.fuettern());
+```
+
+Das Gewicht geht aber in `hashCode()` ein. Nach dem Füttern hat jedes Schwein einen neuen Hashwert – liegt aber noch in der **alten** Schublade. Das Set findet es nicht mehr:
+
+```java
+Schwein babe = new Schwein("Babe", 12);
+pigs.add(babe);
+pigs.contains(babe);   // true
+babe.fuettern();
+pigs.contains(babe);   // false – obwohl es genau dieses Objekt ist!
+pigs.remove(babe);     // false – lässt sich nicht mehr entfernen
+pigs.add(babe);        // klappt – jetzt ist Babe ZWEIMAL in der Menge
+```
+
+(Ausprobiert: Die Menge enthält danach zweimal `Schwein{name='Babe', gewicht=13}`.)
+
+> **Regel:** Felder, die in `equals`/`hashCode` eingehen, dürfen sich nicht ändern, solange das Objekt in einem `HashSet` (oder als Schlüssel in einer `HashMap`) liegt. Am sichersten sind unveränderliche Objekte – wie ein `record`.
+
+Das `TreeSet` hat dasselbe Problem mit `compareTo`: Ändert sich das Sortierkriterium, steht das Element an der falschen Stelle im Baum.
+
+### 27.5 Auswertungsreihenfolge: der Fehler in `Stapel.push`
+
+Ursprünglich stand im Stapel:
+
+```java
+values[index++] = value;
+```
+
+Java wertet eine Array-Zuweisung in dieser Reihenfolge aus:
+
+1. das Array (`values`),
+2. den Index (`index++` → liefert den alten Wert **und erhöht `index` sofort**),
+3. die rechte Seite (`value`),
+4. **erst jetzt** die Prüfung, ob der Index gültig ist.
+
+Ist der Stapel voll, fliegt in Schritt 4 eine `ArrayIndexOutOfBoundsException` – aber `index` ist in Schritt 2 schon erhöht worden. Der Stapel meldet „Overflow" und ist danach **kaputt**: Das nächste `pop()` greift auf `values[10]` zu und stürzt mit einer unbehandelten Exception ab.
+
+Die korrigierte Fassung trennt Schreiben und Weiterzählen:
+
+```java
+try {
+    values[index] = value;   // schlägt das fehl ...
+    index++;                 // ... wird diese Zeile nie erreicht
+} catch (ArrayIndexOutOfBoundsException e) {
+    throw new StapelException("Overflow", e);
+}
+```
+
+Außerdem wird jetzt nur noch die Exception gefangen, die wirklich gemeint ist. Ein `catch (Exception e)` würde auch ganz andere Fehler in „Overflow" umdeuten.
+
+> **Merksatz:** Eine Methode, die eine Exception wirft, soll das Objekt so zurücklassen, wie sie es vorgefunden hat. Erst prüfen bzw. schreiben, **dann** den Zustand weiterschalten.
+
+### 27.6 Kurzschluss: `&&` und `||` als Wächter
+
+`&&` und `||` werten die rechte Seite nur aus, wenn sie noch etwas am Ergebnis ändern kann:
+
+| Ausdruck | rechte Seite wird übersprungen, wenn … |
+|---|---|
+| `a && b` | `a` falsch ist (Ergebnis steht fest: falsch) |
+| `a \|\| b` | `a` wahr ist (Ergebnis steht fest: wahr) |
+
+Das nutzt man als **Null-Wächter**:
+
+```java
+if (schwein != null && schwein.getGewicht() > 10) { ... }
+return isEmpty() || akt.nach == null;      // ListeImpl.isEol()
+```
+
+Die Reihenfolge ist dabei entscheidend: Erst die Prüfung, dann der Punkt. (`&` und `|` ohne Verdopplung werten immer beide Seiten aus – als Wächter ungeeignet.)
+
+### 27.7 Wer kennt wen? Innere Klassen und Lambdas
+
+Ein Objekt einer (nicht-statischen) inneren Klasse kennt immer das äußere Objekt, in dem es erzeugt wurde. Deshalb kann `FormenListener` in `MyMenuBar` einfach `paintClone.setForm(form)` schreiben – ausgeschrieben heißt das `MyMenuBar.this.paintClone.setForm(form)`: zwei Dereferenzierungen, erst zum äußeren `MyMenuBar`-Objekt, dann zum `PaintClone`.
+
+Ein Lambda (Kapitel 23) fängt Werte dagegen ein, wenn es erzeugt wird. Lokale Variablen müssen dafür *effektiv final* sein – sonst wäre unklar, welcher Wert gemeint ist. Attribute sind ausgenommen, weil das Lambda sie über `this` erreicht, also wieder über eine Referenz.
+
+### 27.8 Wo stand das noch?
+
+| Knifflige Stelle | Kapitel |
+|---|---|
+| Ablauflogik und Fehlerbehandlungslogik trennen | 11 |
+| Polymorphie: *Links der Typ, rechts das Objekt* | 7 |
+| Überschriebene Methode im Konstruktor der Oberklasse | 17 |
+| `paint()` nicht selbst aufrufen, sondern `repaint()` | 14, 15 |
+| `try`/`finally` mit `null`-Prüfung beim Aufräumen | 11, 20 |
+| Lambdas brauchen ein funktionales Interface | 8, 23 |
+| Streams sind faul | 24 |
+
+---
+
+## 28. Kleine Stolpersteine in den Beispielen
 
 Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 
@@ -2053,19 +2438,21 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 | `Kreis(double, double)` | Reihenfolge der Parameter ist bei überladenen Konstruktoren leicht zu verwechseln (siehe Kapitel 4). |
 | `FehlerDemo` | Die Division durch 0 wird nie erreicht, weil vorher bereits die Array-Exception auftritt. Tausche die Zeilen, um beide Fälle zu sehen. |
 | `Stapel(-10)` | Bricht sofort mit `StapelException("Init")` ab (siehe Kapitel 11). |
-| `Stapel.push` | `index++` wird auch bei Fehlern erhöht. |
+| `Stapel.push` | ~~`index++` wurde auch bei Fehlern erhöht~~ – **behoben**, siehe Kapitel 27.5. |
 | `Tag3_*/Fenster.java` | Vier Projekte mit gleich benannter Klasse `gui.Fenster` – jeweils ein eigenes Projekt. |
 | `Tag3_04KeyUebung` | Leere `keyTyped`/`keyReleased` sind Pflicht; `message` wird bei jeder Taste überschrieben; das Rechteck kann das Fenster verlassen. |
 | `Uebung` | Aufruf einer überschriebenen Methode im Oberklassen-Konstruktor (Kapitel 17). |
-| `tag3_06Linie` | Linie wird erst beim Loslassen gezeichnet (keine Vorschau); ungültige Startwerte `-1` werden nicht geprüft. Klassenname `gui.Fenster` wieder doppelt. |
+| `tag3_06Linie` | Linie wird erst beim Loslassen gezeichnet (keine Vorschau); Klassenname `gui.Fenster` wieder doppelt. |
 | `Tag3_07InnerClass` | Auskommentierte Variante `MyKeyListener` zeigt die Alternative zur anonymen Klasse; `dispose()` beendet das Programm nur, wenn kein anderes Fenster offen ist. |
 | `Tag3_05RechteckJagen` | `mouseDragged` ist leer – das Rechteck bewegt sich nur bei *nicht* gedrückter Taste. `paint` hat kein `setColor`/`fillRect`, es wird nur der Rahmen gezeichnet. |
 | `PaintClone` | `Rectangle` transportiert Start- und Endpunkt statt Breite/Höhe – funktioniert, ist aber irreführend (eigene Klasse oder vier Parameter wären klarer). „Loeschen" setzt auf die Hintergrundfarbe des Bildes (schwarz) zurück. Bei sehr schnellem Ziehen kann es trotz `update`-Trick leicht flackern (echte Abhilfe: auch die Vorschau erst in ein zweites Bild zeichnen). |
 | `Tag4_01Enums` | Februar hat fest 28 Tage – Schaltjahre fehlen bewusst. `ordinal()` hängt an der Reihenfolge im Quelltext: Wer die Werte umsortiert, ändert `getNummer()` und `getQuartal()`. `toString()` liefert `MAERZ`, nicht „März" – für schöne Ausgaben bräuchte es ein zweites Attribut. |
-| `PaintClone` (Lambdas) | Der Menüpunkt „Rechteck" ruft per Lambda `setForm(LINIE)` auf – Copy-Paste-Fehler, richtig wäre `RECHTECK`. Die Imports `ActionEvent`/`ActionListener` werden noch für die inneren Klassen gebraucht. |
+| `PaintClone` (Lambdas) | ~~Der Menüpunkt „Rechteck" setzte per Lambda `LINIE`~~ – **behoben**. Die Imports `ActionEvent`/`ActionListener` werden noch für die inneren Klassen gebraucht. |
 | `Tag4_04Lamda` | `Function` und `Consumer` sind importiert, aber (noch) unbenutzt; ebenso die leere Methode `peter(String)` – sie würde als `Consumer<String>` passen: `Consumer<String> c = this::peter;`. |
-| `Tag4_05Streams` | `isPrime` liefert für 0 und 1 fälschlich `true` (Primzahlen beginnen bei 2). `Collectors`, `IntStream`, `Stream` sind importiert, aber unbenutzt. `peek` ist eigentlich zum Debuggen gedacht – zum Ausgeben nimmt man `forEach`. |
-| `Tag4_06BouncingBall` | Keine Pause in der Gameloop – das Tempo hängt vom Rechner ab, eine CPU läuft auf Volllast. Kein `WindowListener`: Das Fenster lässt sich nicht schließen, auch nicht nach „Game over" (Programm läuft weiter). Die Titelleiste verdeckt den oberen Rand, der Ball prallt also scheinbar „zu spät" ab (`getInsets()`). `renderScender` ist ein Tippfehler für `renderScene`. `beruehrt` ist vorbereitet, aber noch unbenutzt. |
+| `Tag4_05Streams` | ~~`isPrime` lieferte für 0 und 1 `true`~~ – **behoben**. `Collectors`, `IntStream`, `Stream` sind importiert, aber unbenutzt. `peek` ist eigentlich zum Debuggen gedacht – zum Ausgeben nimmt man `forEach`. |
+| `Tag4_06BouncingBall` | **Behoben:** Pause in der Gameloop, Fenster lässt sich schließen, Titelleiste wird berücksichtigt (`getInsets()`), Tippfehler `renderScender` → `renderScene`. Offen: `beruehrt` ist vorbereitet, aber noch unbenutzt; das Tempo hängt weiterhin leicht von der Rechenzeit ab (Kapitel 25). |
+| `Tag4_03Collcections` | `fuettern()` ändert das Gewicht, während die Schweine im `HashSet` liegen – danach findet das Set sie nicht mehr (Kapitel 27.4). |
+| `Tag5_01KettenDemo` | `append` läuft jedes Mal durch die ganze Liste (`moveLast`), weil es keine Referenz aufs Ende gibt. `Liste` speichert `Object` statt eines Typparameters – beim Herausholen wäre ein Cast nötig. „Ändern" fragt erst nach dem Namen und meldet dann „Liste leer". Javadoc-Tippfehler im Interface sind **behoben** (`isEol` sprach vom „ersten" Satz). |
 | Ordnernamen | Uneinheitlich (`tag1_03Stapel` vs. `Tag1_01First`) – auf case-sensitiven Systemen (Linux) unangenehm. |
 
 ### Übungsideen
@@ -2093,10 +2480,15 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 21. Erzeuge mit `IntStream.rangeClosed(2, 100)` die Zahlen von 2 bis 100 und gib mit `filter(this::isPrime)` nur die Primzahlen aus.
 22. Baue in `Tag4_06BouncingBall` ein `Thread.sleep(16)` in die Gameloop ein und einen `WindowListener`, der `gameover = true` setzt.
 23. Ergänze einen Schläger (`class Schlaeger extends Item`), der der Maus folgt (Kapitel 16, `Tag3_05RechteckJagen`). Trifft der Ball den Schläger (`beruehrt`), wird `yRichtungUmkehren()` aufgerufen – fertig ist ein kleines Pong.
+24. Gib `ListeImpl` eine zweite Referenz `ende` auf das letzte Glied, sodass `append` und `moveLast` nicht mehr durch die ganze Liste laufen müssen. Welche Methoden müssen `ende` mitpflegen?
+25. Ergänze `Liste` um `insert(Object value)`, das **vor** dem Cursor einfügt. Zeichne vorher auf, welche vier Referenzen umgehängt werden.
+26. Mache `Liste` generisch (`Liste<T>`, `Optional<T> get()`), wie den `Stapel` in Kapitel 9.
+27. Schreibe für die Liste eine Methode `size()` – einmal mit Zähler-Attribut, einmal durch Abzählen der Kette.
+28. Zeige das `HashSet`-Problem aus Kapitel 27.4 in einem eigenen Programm und behebe es mit einem `record`.
 
 ---
 
-## 27. Glossar
+## 29. Glossar
 
 | Begriff | Bedeutung |
 |---|---|
@@ -2136,6 +2528,16 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 | **Gameloop** | Endlosschleife eines Spiels: rechnen, zeichnen, wiederholen |
 | **`BufferStrategy`** | Eingebaute Doppelpufferung von AWT: in den unsichtbaren Puffer zeichnen, mit `show()` anzeigen |
 | **Abstrakte Klasse** | Klasse mit `abstract`, von der man keine Objekte erzeugen kann; darf abstrakte Methoden ohne Rumpf enthalten, die Unterklassen überschreiben müssen |
+| **Dereferenzieren** | Einer Referenz zum Objekt folgen – in Java mit dem Punkt (`akt.nach`) |
+| **Heap** | Speicherbereich, in dem die Objekte liegen; Variablen enthalten nur Referenzen darauf |
+| **Verkettete Liste** | Liste aus Kettengliedern, die sich gegenseitig referenzieren (`vor`, `nach`) |
+| **Cursor** | Zeiger auf das aktuelle Element einer Liste (`akt`) |
+| **`NullPointerException`** | Laufzeitfehler beim Dereferenzieren von `null` |
+| **Kurzschlussauswertung** | `&&`/`\|\|` werten die rechte Seite nur aus, wenn nötig – nutzbar als Null-Wächter |
+| **call by value** | Java übergibt immer Kopien – bei Objekten eine Kopie der Referenz |
+| **`hashCode`** | Zahl, mit der `HashSet`/`HashMap` die „Schublade" eines Objekts bestimmen; gleiche Objekte (`equals`) brauchen gleichen Hashcode |
+| **`Optional`** | Schachtel, die einen Wert enthält oder leer ist – Alternative zu `null` als Rückgabe |
+| **Textblock** | Mehrzeiliges String-Literal `"""..."""` |
 | **`protected`** | Sichtbar für Unterklassen (und das eigene Paket), nicht für alle |
 | **Methodenreferenz** | Kurzform `Klasse::methode` |
 | **Paket (package)** | Namensraum zur Gruppierung von Klassen |

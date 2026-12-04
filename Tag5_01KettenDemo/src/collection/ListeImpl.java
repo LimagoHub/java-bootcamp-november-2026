@@ -58,6 +58,10 @@ public class ListeImpl implements Liste{
         return Optional.of(akt.data);
     }
 
+    public void clean() {
+        start = akt = null;
+    }
+
     @Override
     public boolean update(final Object value) {
         if(isEmpty()) return false;
