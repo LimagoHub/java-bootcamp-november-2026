@@ -26,9 +26,11 @@ Dieses Skript erklärt systematisch alle Java-Konzepte, die in den Beispielproje
 20. [Zeichnen ins Bild: `BufferedImage` und Doppelpufferung](#20-zeichnen-ins-bild-bufferedimage-und-doppelpufferung)
 21. [Projekt: Ein einfacher Paint-Klon](#21-projekt-ein-einfacher-paint-klon)
 22. [Aufzählungstypen (`enum`) mit Eigenschaften](#22-aufzählungstypen-enum-mit-eigenschaften)
-23. [Methodenreferenzen und Lambdas](#23-methodenreferenzen-und-lambdas)
-24. [Kleine Stolpersteine in den Beispielen](#24-kleine-stolpersteine-in-den-beispielen)
-25. [Glossar](#25-glossar)
+23. [Lambdas und Methodenreferenzen](#23-lambdas-und-methodenreferenzen)
+24. [Streams – ein erster Einblick](#24-streams--ein-erster-einblick)
+25. [Eine einfache Gameloop: `Tag4_06BouncingBall`](#25-eine-einfache-gameloop-tag4_06bouncingball)
+26. [Kleine Stolpersteine in den Beispielen](#26-kleine-stolpersteine-in-den-beispielen)
+27. [Glossar](#27-glossar)
 
 ---
 
@@ -51,8 +53,14 @@ Das Repository enthält mehrere kleine IntelliJ-IDEA-Projekte. Jedes Projekt zei
 | `Tag3_05RechteckJagen` | Rechteck folgt der Maus (Spiel in Arbeit) | `MouseMotionListener`, `mouseMoved`, Konstanten, sanftes Nachziehen |
 | `tag3_06Linie` | Linie mit der Maus ziehen | `BufferedImage` als „Schattenfenster", `mousePressed`/`mouseReleased`, `try`/`finally` |
 | `Tag3_07InnerClass` | Listener ohne `implements` am Fenster | anonyme Klasse, innere Klasse, `KeyAdapter`, `WindowAdapter` |
-| `PaintClone` | Einfacher Paint-Klon (Tagesprojekt) | `enum`, `switch` über `enum`, `MenuBar`/`Menu`/`MenuItem`, `ActionListener`, innere Listener-Klassen mit Konstruktor-Parameter, `BufferedImage` |
+| `PaintClone` | Einfacher Paint-Klon (Tagesprojekt) | `enum`, `switch` über `enum`, `MenuBar`/`Menu`/`MenuItem`, `ActionListener`, innere Listener-Klassen mit Konstruktor-Parameter, `BufferedImage`, Lambda statt anonymer Klasse |
 | `Tag4_01Enums` | Monate als Aufzählungstyp | `enum` mit Attribut, Konstruktor und Methoden, `values()`, `valueOf()`, `ordinal()`, `switch` über `enum` |
+| `EnumDemo` | Live-Demo zum `enum` (Kurzfassung von `Tag4_01Enums`, nur drei Monate) | `enum` mit Attribut `tage`, `name()`, `ordinal()`, `values()` |
+| `Tag4_02Records` | Datenklasse in einer Zeile | `record` (Konstruktor, Zugriffsmethoden, `toString`, `equals`/`hashCode` automatisch) |
+| `Tag4_03Collcections` | Schweine im `HashSet` | `HashSet`, `equals`/`hashCode`, `forEach` mit Lambda und Methodenreferenz |
+| `Tag4_04Lamda` | Lambdas | Lambda-Syntax, `Supplier`, eingefangene Variablen (*effektiv final*) |
+| `Tag4_05Streams` | Streams (erster Einblick) | `List.of`, `var`, `stream()`, `peek`, `toList`, Faulheit (*lazy*) |
+| `Tag4_06BouncingBall` | Ball prallt im Fenster ab | Gameloop, `BufferStrategy`, abstrakte Klasse `Item`, `protected`, Vererbung |
 | `Uebung` | Rätsel zur Initialisierung | `static`-Block, Konstruktorreihenfolge, dynamische Bindung |
 
 Sie lassen sich einzeln in IntelliJ IDEA öffnen (Ordner jeweils als Projekt öffnen) oder per Kommandozeile kompilieren:
@@ -63,7 +71,7 @@ javac -d out src/office/*.java src/main/*.java
 java -cp out main.Main
 ```
 
-Die Namen der Ordner folgen dem Muster `Tag<Kurstag>_<Nummer><Thema>`. Das Skript wächst mit dem Kurs: Tag 1–2 behandeln die Sprachgrundlagen, ab Tag 3 kommen ereignisgesteuerte Programme dazu, Tag 4 vertieft Sprachmittel wie `enum`.
+Die Namen der Ordner folgen dem Muster `Tag<Kurstag>_<Nummer><Thema>`. Das Skript wächst mit dem Kurs: Tag 1–2 behandeln die Sprachgrundlagen, ab Tag 3 kommen ereignisgesteuerte Programme dazu, Tag 4 vertieft Sprachmittel wie `enum`, führt Lambdas und Streams ein und endet mit einer ersten Gameloop.
 
 ---
 
@@ -1669,45 +1677,372 @@ JANUAR: Winter
 
 ---
 
-## 23. Methodenreferenzen und Lambdas
+## 23. Lambdas und Methodenreferenzen
 
-> **Hinweis:** Lambdas (und später Streams) werden erst im weiteren Kursverlauf eingeführt. Bis dahin verwenden die Beispiele klassische Schleifen und Klassen. In `Tag1_01First` tauchen `forEach` und Methodenreferenzen schon als kleiner Vorgriff auf (Kapitel 8 und 10).
+> Projekte: `Tag4_04Lamda` (Grundidee, `Supplier`), `Tag4_03Collcections` (`forEach` auf einem `HashSet`), `PaintClone` (Lambda statt anonymer Klasse im Menü). Kleine Vorgriffe gab es schon in `Tag1_01First` (Kapitel 8 und 10).
 
-Seit Java 8 kann man Funktionen als Werte weitergeben.
+Seit Java 8 kann man **Verhalten** – also ein Stück Code – wie einen Wert in eine Variable stecken, an eine Methode übergeben oder aus einer Methode zurückgeben. Das Werkzeug dafür ist der *Lambda-Ausdruck*.
+
+### Von der anonymen Klasse zum Lambda
+
+Im Paint-Klon (Kapitel 21) wurde der Menüpunkt „beenden" zuerst mit einer anonymen Klasse (Kapitel 19) versorgt:
+
+```java
+item.addActionListener(new ActionListener() {
+    @Override
+    public void actionPerformed(final ActionEvent e) {
+        paintClone.dispose();
+    }
+});
+```
+
+Von diesen sechs Zeilen ist eigentlich nur eine interessant: `paintClone.dispose();`. Alles andere – `new ActionListener()`, `@Override`, `public void actionPerformed` – weiß der Compiler ohnehin, denn `addActionListener` erwartet einen `ActionListener`, und der hat **genau eine** Methode. Also reicht:
+
+```java
+item.addActionListener(e -> paintClone.dispose());
+```
+
+So steht es jetzt in `PaintClone/src/gui/MyMenuBar.java` (die alte Fassung ist dort zum Vergleich auskommentiert).
+
+Lies das Lambda so: *„Gegeben ein `e`, tue `paintClone.dispose()`."* Das `e` ist der Parameter von `actionPerformed` (das `ActionEvent`); wir brauchen ihn hier nicht, müssen ihn aber hinschreiben, weil die Methode einen Parameter hat.
+
+Ebenso kann ein Menüpunkt die Form direkt setzen, ganz ohne eigene `FormenListener`-Klasse:
+
+```java
+item.addActionListener(e -> paintClone.setForm(RECHTECK));
+```
+
+> **Merksatz:** Ein Lambda ist eine anonyme Klasse, bei der man nur noch den **Rumpf der einen Methode** hinschreibt.
+
+### Die Syntax
+
+```
+(Parameter) -> Ausdruck
+(Parameter) -> { Anweisungen; }
+```
+
+| Form | Beispiel | Bedeutung |
+|---|---|---|
+| kein Parameter | `() -> 42` | liefert 42 |
+| ein Parameter | `s -> System.out.println(s)` | Klammern dürfen weg |
+| mehrere Parameter | `(a, b) -> a + b` | Klammern sind Pflicht |
+| mehrere Anweisungen | `x -> { x++; return x; }` | geschweifte Klammern und `return` |
+
+Die Typen der Parameter schreibt man meist nicht hin – der Compiler leitet sie aus dem erwarteten Interface ab.
+
+### Funktionale Interfaces – das „Gefäß" für ein Lambda
+
+Ein Lambda hat für sich allein keinen Typ. Es braucht immer ein Ziel: ein Interface mit **genau einer** abstrakten Methode (ein *funktionales Interface*, siehe `@FunctionalInterface` in Kapitel 8). `ActionListener`, `Comparator` und unser eigenes `Document` sind solche Interfaces.
+
+Für die häufigsten Fälle bringt Java fertige Interfaces im Paket `java.util.function` mit:
+
+| Interface | Methode | nimmt | liefert | Beispiel |
+|---|---|---|---|---|
+| `Supplier<T>` | `get()` | nichts | ein `T` | `() -> 42` |
+| `Consumer<T>` | `accept(T)` | ein `T` | nichts | `s -> System.out.println(s)` |
+| `Function<T, R>` | `apply(T)` | ein `T` | ein `R` | `s -> s.length()` |
+| `Predicate<T>` | `test(T)` | ein `T` | `boolean` | `n -> n > 10` |
+
+Eselsbrücke: Der *Supplier* liefert (wie ein Lieferant), der *Consumer* verbraucht (wie ein Verbraucher), die *Function* macht aus etwas etwas anderes, das *Predicate* beantwortet eine Ja/Nein-Frage.
+
+### Ein Lambda als Rückgabewert: `Tag4_04Lamda`
+
+```java
+private void run() {
+    System.out.println(myFunc().get());   // 52
+}
+
+private Supplier<Integer> myFunc() {
+    int x = 10;
+    Supplier<Integer> retval = () -> 42 + x;
+    return retval;
+}
+```
+
+Was passiert hier?
+
+1. `myFunc()` rechnet **nichts** aus. Sie baut nur ein Lambda und gibt es zurück – sozusagen ein „Rezept", wie man später etwas ausrechnet.
+2. Erst `get()` in `run()` führt das Rezept aus: `42 + 10` = `52`.
+3. Bemerkenswert: Wenn `get()` aufgerufen wird, ist `myFunc` längst beendet und die lokale Variable `x` eigentlich weg. Das Lambda hat sich den Wert von `x` aber **eingefangen** (engl. *capture*). So ein Lambda samt eingefangenen Werten nennt man auch *Closure*.
+
+### Eingefangene Variablen müssen „effektiv final" sein
+
+```java
+int x = 10;
+Supplier<Integer> s = () -> 42 + x;
+x = 11;            // Compilerfehler!
+```
+
+Eine lokale Variable, die ein Lambda benutzt, darf danach (und davor) nicht mehr verändert werden. Man muss sie nicht `final` schreiben, sie muss sich nur so verhalten – *effektiv final*. Grund: Das Lambda hat eine **Kopie** des Wertes. Dürfte man `x` später ändern, wäre unklar, welcher Wert gemeint ist.
+
+Für Attribute gilt das nicht: Im Paint-Beispiel ist `paintClone` ein Attribut von `MyMenuBar`; das Lambda greift darüber auf das aktuelle Objekt zu.
 
 ### Methodenreferenz `Klasse::methode`
 
-```java
-treeset.forEach(System.out::println);
-```
+Tut ein Lambda nichts anderes, als **eine vorhandene Methode** mit seinem Parameter aufzurufen, gibt es eine noch kürzere Schreibweise:
 
-Entspricht dem Lambda `x -> System.out.println(x)`: Jedes Element der Menge wird an `println` übergeben.
-
-```java
-Comparator.comparing(Schwein::getName);
-```
-
-Entspricht `(a, b) -> a.getName().compareTo(b.getName())`: „Vergleiche Schweine anhand ihres Namens."
-
-### Lambda-Ausdruck
+| Lambda | Methodenreferenz |
+|---|---|
+| `s -> System.out.println(s)` | `System.out::println` |
+| `s -> s.fuettern()` | `Schwein::fuettern` |
+| `s -> s.getName()` | `Schwein::getName` |
 
 ```java
-Document d = () -> System.out.println("Hier druckt ein Lambda");
+Comparator.comparing(Schwein::getName);   // "Vergleiche Schweine anhand ihres Namens" (Kapitel 10)
 ```
 
-Syntax: `(Parameter) -> Ausdruck`. Lambdas funktionieren überall dort, wo ein funktionales Interface erwartet wird (siehe `@FunctionalInterface`, Kapitel 8).
+### `forEach` – die Schleife als Methode: `Tag4_03Collcections`
 
-### `forEach`
-
-Methode der Collections: führt für jedes Element die übergebene Aktion aus. Eine Alternative zur klassischen Schleife:
+Jede Collection hat die Methode `forEach`, die ein `Consumer` erwartet und ihn für jedes Element aufruft:
 
 ```java
-for (Integer i : treeset) { System.out.println(i); }   // gleichwertig
+Set<Schwein> pigs = new HashSet<>();
+pigs.add(new Schwein("Babe", 12));
+pigs.add(new Schwein("Piggy", 10));
+pigs.add(new Schwein("Piggy", 10));   // Duplikat – wird nicht aufgenommen
+pigs.add(new Schwein("Rudi", 9));
+
+pigs.forEach(System.out::println);        // Methodenreferenz
+pigs.forEach(s -> System.out.println(s)); // dasselbe als Lambda
+pigs.forEach(s -> s.fuettern());          // jedes Schwein wird 1 kg schwerer
+pigs.forEach(System.out::println);        // jetzt mit neuem Gewicht
 ```
+
+Gleichwertig mit der bekannten Schleife:
+
+```java
+for (Schwein s : pigs) {
+    s.fuettern();
+}
+```
+
+Zwei Beobachtungen am Rande:
+
+- Das zweite „Piggy" landet nicht in der Menge, weil `Schwein` `equals` **und** `hashCode` überschreibt (Name und Gewicht gleich → gleiches Schwein). Ein `HashSet` braucht beide Methoden; ohne sie wären es zwei verschiedene Objekte.
+- Die Reihenfolge der Ausgabe ist bei einem `HashSet` **nicht** festgelegt – anders als beim `TreeSet` (Kapitel 10).
+
+### Wann Lambda, wann Klasse?
+
+| Situation | Empfehlung |
+|---|---|
+| kurzes Verhalten, eine Methode, wird nur hier gebraucht | Lambda |
+| es gibt schon eine passende Methode | Methodenreferenz |
+| mehrere Methoden (z. B. `KeyListener`, `MouseListener`) | Adapter + anonyme/innere Klasse (Kapitel 19) |
+| der Listener braucht eigene Attribute oder wird oft mit unterschiedlichen Werten benutzt (`FormenListener(LINIE)`) | eigene (innere) Klasse – oder ein Lambda, das den Wert einfängt |
 
 ---
 
-## 24. Kleine Stolpersteine in den Beispielen
+## 24. Streams – ein erster Einblick
+
+> Projekt: `Tag4_05Streams`. Hier nur die Grundidee; Streams sind ein großes Thema für später.
+
+Ein *Stream* ist ein **Fließband** für die Elemente einer Collection. Man legt die Elemente aufs Band, lässt sie durch mehrere Stationen laufen (filtern, umwandeln, anschauen …) und sammelt am Ende das Ergebnis ein. Jede Station bekommt ihr Verhalten als Lambda oder Methodenreferenz – deshalb kommen Streams erst nach den Lambdas.
+
+### Das Beispiel
+
+```java
+var list = List.of("Eins", "zwei", "drei", "vier", "Hallo Welt");
+
+list.stream()                      // 1. Elemente aufs Band legen
+    .peek(System.out::println)     // 2. Station: jedes Element anschauen (ausgeben)
+    .toList();                     // 3. Ende des Bandes: Ergebnis als Liste einsammeln
+```
+
+Neu sind zwei Kleinigkeiten:
+
+- `List.of(...)` erzeugt bequem eine **unveränderliche** Liste. `add` darauf führt zu einer `UnsupportedOperationException`.
+- `var` lässt den Compiler den Typ der lokalen Variablen selbst bestimmen (hier `List<String>`). Das spart Tipparbeit, der Typ steht trotzdem fest.
+
+### Zwischenschritte und Endschritt
+
+| Art | Beispiele | liefert |
+|---|---|---|
+| Zwischenoperation | `filter`, `map`, `peek`, `sorted` | wieder einen Stream (nächste Station) |
+| Endoperation | `toList`, `forEach`, `count` | ein Ergebnis – danach ist der Stream „verbraucht" |
+
+Die wichtigste Regel: **Ohne Endoperation passiert gar nichts.** Streams sind *faul* (engl. *lazy*): Die Stationen werden erst abgearbeitet, wenn am Ende jemand das Ergebnis abholt. Probiere es aus:
+
+```java
+list.stream().peek(System.out::println);           // gibt NICHTS aus
+list.stream().peek(System.out::println).toList();  // gibt alle fünf Wörter aus
+```
+
+Das Fließband läuft erst an, wenn am Ende jemand wartet.
+
+### Ein kleiner Ausblick
+
+Typisch sieht ein Stream so aus – jede Zeile eine Station:
+
+```java
+List<String> kurz = list.stream()
+        .filter(s -> s.length() <= 4)   // Predicate: nur kurze Wörter durchlassen
+        .map(String::toUpperCase)       // Function: jedes Wort umwandeln
+        .toList();                      // [EINS, ZWEI, DREI, VIER]
+```
+
+Zum Vergleich die gleiche Aufgabe klassisch:
+
+```java
+List<String> kurz = new ArrayList<>();
+for (String s : list) {
+    if (s.length() <= 4) {
+        kurz.add(s.toUpperCase());
+    }
+}
+```
+
+Beides ist richtig. Der Stream beschreibt eher **was** passieren soll, die Schleife **wie**. Im Projekt liegt außerdem schon eine Methode `isPrime` bereit – damit lassen sich später z. B. Primzahlen aus einem Zahlen-Stream herausfiltern (siehe Übungsideen).
+
+---
+
+## 25. Eine einfache Gameloop: `Tag4_06BouncingBall`
+
+> Projekt: `Tag4_06BouncingBall` – ein Ball fliegt durchs Fenster, prallt an den Wänden ab und fällt unten heraus: „Game over".
+
+### Warum eine Schleife statt Listener?
+
+Bisher waren alle Programme **ereignisgesteuert**: Sie haben gewartet, bis der Benutzer etwas tut (Taste, Maus, Menü), und erst dann reagiert (Kapitel 15). Ein Spiel muss aber auch dann weiterlaufen, wenn niemand etwas tut – der Ball fliegt ja von allein. Dafür gibt es die *Gameloop*: eine Schleife, die immer wieder dieselben zwei Schritte ausführt.
+
+```java
+private void gameloop() {
+    while (!gameover) {
+        calculateScene();   // 1. Rechnen: Wo ist alles jetzt?
+        renderScender();    // 2. Zeichnen: Zeig es an.
+    }
+    System.out.println("und Tschuess ....");
+}
+```
+
+Ein Durchlauf der Schleife ergibt ein Bild, einen *Frame* (wie beim Daumenkino).
+
+> **Merksatz:** Erst rechnen, dann zeichnen – und nie beides vermischen.
+
+### Die Spielobjekte: `Item` und `Ball`
+
+Alles, was im Spiel herumfliegt, ist ein `Item`. Die abstrakte Basisklasse kennt Position und Größe (als `Rectangle`) und verlangt von jeder Unterklasse, dass sie sich selbst zeichnen kann:
+
+```java
+public abstract class Item {
+    protected final Rectangle bounds;
+
+    public Item(int x, int y, int breite, int hoehe) {
+        bounds = new Rectangle(x, y, breite, hoehe);
+    }
+
+    public abstract void draw(Graphics g);   // jedes Item weiß selbst, wie es aussieht
+
+    public boolean beruehrt(Item other) {    // für später: Kollision
+        return bounds.intersects(other.bounds);
+    }
+    // ... getX(), getY(), getBreite(), getHoehe(), setPosition(...)
+}
+```
+
+- `abstract class`: Von `Item` selbst kann man kein Objekt erzeugen – es ist nur der gemeinsame Bauplan. `abstract void draw(...)` hat keinen Rumpf; jede (nicht abstrakte) Unterklasse **muss** sie überschreiben.
+- `protected`: Unterklassen (wie `Ball`) dürfen direkt auf `bounds` zugreifen, fremde Klassen nicht.
+- Hier zeigt sich der Unterschied zum Interface (Kapitel 8): Eine abstrakte Klasse darf **Attribute und fertige Methoden** mitbringen.
+
+Der `Ball` ergänzt Farbe und Richtung:
+
+```java
+public class Ball extends Item {
+    private final Color farbe;
+    private int xRichtung;   // Pixel pro Frame nach rechts (negativ = nach links)
+    private int yRichtung;   // Pixel pro Frame nach unten (negativ = nach oben)
+
+    public void bewegen() {
+        bounds.translate(xRichtung, yRichtung);   // Position um (dx, dy) verschieben
+    }
+
+    public void xRichtungUmkehren() { xRichtung = -xRichtung; }
+    public void yRichtungUmkehren() { yRichtung = -yRichtung; }
+
+    @Override
+    public void draw(Graphics g) {
+        g.setColor(farbe);
+        g.fillOval(bounds.x, bounds.y, bounds.width, bounds.height);
+    }
+}
+```
+
+„Abprallen" ist also nichts anderes als: **Vorzeichen der Richtung umdrehen.**
+
+### Schritt 1: Rechnen
+
+```java
+private void calculateScene() {
+    ball.bewegen();
+    if (ball.getX() <= 0 || ball.getX() + ball.getBreite() >= SIZE)
+        ball.xRichtungUmkehren();             // linke oder rechte Wand
+    if (ball.getY() <= 0)
+        ball.yRichtungUmkehren();             // Decke
+    if (ball.getY() > SIZE) {
+        gameover = true;                      // unten raus
+    }
+}
+```
+
+Der Ball weiß nichts vom Fenster. Das Spiel fragt seine Position ab und entscheidet, was passiert. Rechts muss man die Breite des Balls mitrechnen, denn `getX()` ist die **linke** obere Ecke.
+
+### Schritt 2: Zeichnen mit `BufferStrategy`
+
+In Kapitel 20 haben wir die Doppelpufferung selbst gebaut (`BufferedImage` als „Schattenfenster"). Für Spiele bringt AWT das fertig mit:
+
+```java
+createBufferStrategy(2);   // im Konstruktor, NACH setVisible(true)
+```
+
+```java
+private void renderScender() {
+    Graphics g = null;
+    try {
+        g = getBufferStrategy().getDrawGraphics();   // Stift für den unsichtbaren Puffer
+        g.clearRect(0, 0, getWidth(), getHeight());  // alten Frame löschen
+        ball.draw(g);                                // der Ball zeichnet sich selbst
+        if (gameover) {
+            g.drawString("Game over", 100, 100);
+        }
+    } finally {
+        if (g != null) {
+            g.dispose();
+        }
+    }
+    getBufferStrategy().show();                      // Puffer sichtbar machen
+}
+```
+
+- `2` heißt: zwei Puffer – einer wird angezeigt, in den anderen wird gezeichnet. `show()` tauscht sie. So sieht man nie ein halb fertiges Bild, es flackert nicht.
+- `createBufferStrategy` funktioniert erst, wenn das Fenster sichtbar ist – deshalb steht es nach `setVisible(true)`.
+- Hier wird **nicht** `repaint()`/`paint()` benutzt. Die Gameloop zeichnet selbst, *aktiv*, so oft sie will. (Bei Listenern sagen wir dem System nur „bitte neu zeichnen" und es ruft irgendwann `paint` auf – *passiv*.)
+- `try`/`finally` mit `null`-Prüfung kennen wir aus dem Paint-Klon (Kapitel 21).
+
+### Der Start
+
+```java
+public static void main(String[] args) {
+    new MyGame().gameloop();
+}
+```
+
+Der Konstruktor baut Fenster und Ball, `gameloop()` läuft dann im `main`-Thread, bis `gameover` wahr ist.
+
+### Warum „primitiv"?
+
+Die Schleife läuft **so schnell, wie der Rechner kann**. Auf einem schnellen Rechner fliegt der Ball schneller als auf einem langsamen, und der Prozessor ist dauerhaft ausgelastet. Die einfachste Abhilfe ist eine kurze Pause pro Durchlauf:
+
+```java
+try {
+    Thread.sleep(16);   // ca. 60 Bilder pro Sekunde
+} catch (InterruptedException e) {
+    gameover = true;
+}
+```
+
+Echte Spiele messen zusätzlich die vergangene Zeit und bewegen die Objekte abhängig davon – das ist aber ein Thema für später.
+
+---
+
+## 26. Kleine Stolpersteine in den Beispielen
 
 Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 
@@ -1727,6 +2062,10 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 | `Tag3_05RechteckJagen` | `mouseDragged` ist leer – das Rechteck bewegt sich nur bei *nicht* gedrückter Taste. `paint` hat kein `setColor`/`fillRect`, es wird nur der Rahmen gezeichnet. |
 | `PaintClone` | `Rectangle` transportiert Start- und Endpunkt statt Breite/Höhe – funktioniert, ist aber irreführend (eigene Klasse oder vier Parameter wären klarer). „Loeschen" setzt auf die Hintergrundfarbe des Bildes (schwarz) zurück. Bei sehr schnellem Ziehen kann es trotz `update`-Trick leicht flackern (echte Abhilfe: auch die Vorschau erst in ein zweites Bild zeichnen). |
 | `Tag4_01Enums` | Februar hat fest 28 Tage – Schaltjahre fehlen bewusst. `ordinal()` hängt an der Reihenfolge im Quelltext: Wer die Werte umsortiert, ändert `getNummer()` und `getQuartal()`. `toString()` liefert `MAERZ`, nicht „März" – für schöne Ausgaben bräuchte es ein zweites Attribut. |
+| `PaintClone` (Lambdas) | Der Menüpunkt „Rechteck" ruft per Lambda `setForm(LINIE)` auf – Copy-Paste-Fehler, richtig wäre `RECHTECK`. Die Imports `ActionEvent`/`ActionListener` werden noch für die inneren Klassen gebraucht. |
+| `Tag4_04Lamda` | `Function` und `Consumer` sind importiert, aber (noch) unbenutzt; ebenso die leere Methode `peter(String)` – sie würde als `Consumer<String>` passen: `Consumer<String> c = this::peter;`. |
+| `Tag4_05Streams` | `isPrime` liefert für 0 und 1 fälschlich `true` (Primzahlen beginnen bei 2). `Collectors`, `IntStream`, `Stream` sind importiert, aber unbenutzt. `peek` ist eigentlich zum Debuggen gedacht – zum Ausgeben nimmt man `forEach`. |
+| `Tag4_06BouncingBall` | Keine Pause in der Gameloop – das Tempo hängt vom Rechner ab, eine CPU läuft auf Volllast. Kein `WindowListener`: Das Fenster lässt sich nicht schließen, auch nicht nach „Game over" (Programm läuft weiter). Die Titelleiste verdeckt den oberen Rand, der Ball prallt also scheinbar „zu spät" ab (`getInsets()`). `renderScender` ist ein Tippfehler für `renderScene`. `beruehrt` ist vorbereitet, aber noch unbenutzt. |
 | Ordnernamen | Uneinheitlich (`tag1_03Stapel` vs. `Tag1_01First`) – auf case-sensitiven Systemen (Linux) unangenehm. |
 
 ### Übungsideen
@@ -1748,10 +2087,16 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 15. Ergänze `Monat` um eine Methode `getTage(int jahr)`, die im Schaltjahr für den Februar 29 liefert (Schaltjahr: durch 4 teilbar, aber nicht durch 100 – außer durch 400).
 16. Gib `Monat` ein zweites Attribut `anzeigename` ("März") und überschreibe `toString()`.
 17. Schreibe ein `enum Wochentag` mit einer Methode `istWochenende()`.
+18. Ersetze in `PaintClone` alle `FormenListener`- und `FarbenListener`-Objekte durch Lambdas. Kann man die beiden inneren Klassen danach löschen?
+19. Schreibe in `Tag4_04Lamda` eine Methode, die ein `Predicate<Integer>` „ist gerade" zurückgibt, und teste es mit `test(4)` und `test(7)`.
+20. Gib in `Tag4_05Streams` nur die Wörter aus, die mit einem Kleinbuchstaben beginnen (`filter` + `forEach`).
+21. Erzeuge mit `IntStream.rangeClosed(2, 100)` die Zahlen von 2 bis 100 und gib mit `filter(this::isPrime)` nur die Primzahlen aus.
+22. Baue in `Tag4_06BouncingBall` ein `Thread.sleep(16)` in die Gameloop ein und einen `WindowListener`, der `gameover = true` setzt.
+23. Ergänze einen Schläger (`class Schlaeger extends Item`), der der Maus folgt (Kapitel 16, `Tag3_05RechteckJagen`). Trifft der Ball den Schläger (`beruehrt`), wird `yRichtungUmkehren()` aufgerufen – fertig ist ein kleines Pong.
 
 ---
 
-## 25. Glossar
+## 27. Glossar
 
 | Begriff | Bedeutung |
 |---|---|
@@ -1781,7 +2126,17 @@ Beim Lesen des Codes fallen ein paar Stellen auf, an denen man viel lernen kann:
 | **checked / unchecked** | Exceptions mit bzw. ohne Behandlungspflicht |
 | **Rekursion** | Methode ruft sich selbst auf |
 | **LIFO** | Last In, First Out (Stapel/Stack) |
-| **Lambda** | Anonyme Funktion `(x) -> ...` |
+| **Lambda** | Anonyme Funktion `(x) -> ...`; Kurzform einer anonymen Klasse mit genau einer Methode |
+| **Funktionales Interface** | Interface mit genau einer abstrakten Methode – Zieltyp eines Lambdas (`Supplier`, `Consumer`, `Function`, `Predicate`, `ActionListener`) |
+| **Effektiv final** | Lokale Variable, die nach der Zuweisung nie geändert wird – nur solche darf ein Lambda benutzen |
+| **Closure** | Lambda samt der Werte, die es aus seiner Umgebung eingefangen hat |
+| **Stream** | „Fließband" über die Elemente einer Collection: Zwischenoperationen (`filter`, `map`, `peek`) und eine Endoperation (`toList`, `forEach`) |
+| **lazy (faul)** | Ein Stream arbeitet erst, wenn eine Endoperation das Ergebnis abholt |
+| **`record`** | Kompakte, unveränderliche Datenklasse; Konstruktor, Zugriffsmethoden, `equals`, `hashCode`, `toString` erzeugt der Compiler |
+| **Gameloop** | Endlosschleife eines Spiels: rechnen, zeichnen, wiederholen |
+| **`BufferStrategy`** | Eingebaute Doppelpufferung von AWT: in den unsichtbaren Puffer zeichnen, mit `show()` anzeigen |
+| **Abstrakte Klasse** | Klasse mit `abstract`, von der man keine Objekte erzeugen kann; darf abstrakte Methoden ohne Rumpf enthalten, die Unterklassen überschreiben müssen |
+| **`protected`** | Sichtbar für Unterklassen (und das eigene Paket), nicht für alle |
 | **Methodenreferenz** | Kurzform `Klasse::methode` |
 | **Paket (package)** | Namensraum zur Gruppierung von Klassen |
 | **JVM** | Java Virtual Machine – führt den Bytecode aus |
