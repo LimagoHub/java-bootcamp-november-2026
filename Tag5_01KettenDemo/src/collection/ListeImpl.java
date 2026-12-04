@@ -33,32 +33,35 @@ public class ListeImpl implements Liste{
     @Override
     public Optional<Object> get() {
         if(isEmpty()) return Optional.empty();
-        return Optional.empty();
+        return Optional.of(akt.data);
     }
 
     @Override
     public boolean update(final Object value) {
-        return false;
+        if(isEmpty()) return false;
+        akt.data = value;
+        return true;
     }
 
     @Override
     public boolean movePrevious() {
-        return false;
+        if(isBol()) return false;
+        akt = akt.vor;
+        return true;
     }
 
     @Override
     public boolean moveNext() {
-        return false;
+        if(isEol()) return false;
+        akt = akt.nach;
+        return true;
     }
 
     @Override
     public boolean moveFirst() {
-        return false;
-    }
-
-    @Override
-    public boolean moveLast() {
-        return false;
+        if(isEmpty()) return false;
+        akt = start;
+        return true;
     }
 
     @Override

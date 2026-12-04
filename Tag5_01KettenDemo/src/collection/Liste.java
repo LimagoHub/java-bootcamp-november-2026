@@ -34,9 +34,18 @@ public interface Liste {
 
     boolean moveNext() ;
 
-    boolean moveFirst();
+    default boolean moveFirst() {
+        if (isEmpty()) return false;
+        while(movePrevious());
+        return true;
+    }
 
-    boolean moveLast();
+
+    default boolean moveLast() {
+        if (isEmpty()) return false;
+        while(moveNext());
+        return true;
+    }
 
     boolean isEmpty();
 
